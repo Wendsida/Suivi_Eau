@@ -674,7 +674,13 @@ function go(t){
   if(t==='paiement')renderPay(); if(t==='reglages'){renderParams();renderSync()}
   window.scrollTo(0,0);
 }
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  /* Un clic sur Saisie ouvre toujours un NOUVEAU relevé. Il ne doit pas
+     conserver editId d'une ancienne correction, sinon le contrôle 48 h
+     bloque à tort l'enregistrement d'un nouvel index. */
+  if(b.dataset.t==='saisie') resetForm();
+  go(b.dataset.t);
+});
 function curTab(){return document.querySelector('section.on').id.slice(2)}
 function refreshUI(){
   refreshNoms();const t=curTab();

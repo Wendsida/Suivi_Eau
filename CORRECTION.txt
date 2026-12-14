@@ -1,0 +1,17 @@
+CORRECTION — FORMULAIRE DE SAISIE DU RELEVEUR
+
+Cause identifiée dans index.html : le bouton de navigation « Saisie » affichait le formulaire sans effacer l'identifiant editId d'un ancien relevé. L'application croyait donc que le releveur voulait corriger un ancien relevé et appliquait le contrôle des 48 heures, au lieu de créer un nouveau relevé.
+
+Correction : chaque clic sur « Saisie » réinitialise maintenant le formulaire et le mode correction avant d'ouvrir la saisie d'un nouvel index. Le contrôle des 48 heures reste actif pour la correction et l'annulation des anciens relevés.
+
+Aucune règle Firestore n'a été modifiée. Les droits de sécurité restent donc inchangés.
+
+MISE EN PLACE
+1. Décompresser l'archive.
+2. Remplacer index.html et sw.js dans le dépôt/site de l'application par ceux de cette archive.
+3. Publier le site.
+4. Sur les deux téléphones, fermer complètement l'application puis la rouvrir avec Internet afin que le nouveau cache v6 soit installé.
+5. Sur le téléphone releveur, toucher « Saisie » dans le menu, choisir l'abonné, saisir le nouvel index et enregistrer.
+6. Vérifier ensuite la synchronisation sur le téléphone administrateur.
+
+Ne pas effacer les données locales et ne pas modifier les règles Firestore pour cette correction.
