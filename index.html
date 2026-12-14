@@ -230,10 +230,10 @@ textarea:focus{outline:2px solid var(--pri2)}
     <h2>Données</h2>
     <button id="btn-csv">Exporter les relevés vers Excel (.csv)</button>
     <button id="btn-json" class="sec">Sauvegarde complète (.json)</button>
-    <button id="btn-import" class="sec">Restaurer une sauvegarde</button>
-    <input type="file" id="f-import" accept=".json,application/json" style="display:none">
+    <button id="btn-import" class="sec">Importer un fichier (sauvegarde .json ou liste d'abonnés .csv)</button>
+    <input type="file" id="f-import" style="display:none">
     <div class="hint" style="margin-top:8px">Les données restent sur ce téléphone. Faites une sauvegarde régulièrement (en cas de changement de téléphone ou d'effacement des données du navigateur).</div>
-    <div class="hint" id="d-hint" style="display:none">Synchronisation active : les données sont aussi conservées en ligne. La restauration et l'effacement total sont désactivés (déconnectez d'abord la synchronisation pour les utiliser).</div>
+    <div class="hint" id="d-hint" style="display:none">Synchronisation active : les données sont aussi conservées en ligne. La restauration et l'effacement total s'appliquent aussi aux données en ligne et au téléphone du releveur.</div>
   </div>
   <div class="card" id="c-reset">
     <button id="btn-reset" class="dan">Effacer toutes les données</button>
@@ -462,12 +462,14 @@ function pdfBytes(str){const u=new Uint8Array(str.length);for(let i=0;i<str.leng
 const COLS={abonnes:'eau_abonnes',releves:'eau_releves',factures:'eau_factures',paiements:'eau_paiements',params:'eau_params',roles:'eau_roles'};
 const FIELDS={
   abonnes:['nom','tel','adresse','compteur','indexInit','upd'],
-  releves:['abId','mois','annee','ancien','nouveau','by','upd'],
+  releves:['abId','mois','annee','ancien','nouveau','by','upd','lock'],
   factures:['prix','fixe','num','upd'],
   paiements:['relId','montant','date','by','x','xby','upd'],
   params:['prix','fixe','devise','annee','structure','contact','pied','seq','upd'],
   roles:['adminEmail','readers','upd']
 };
+const OPTIONAL=['lock'];   /* champs écrits seulement s'ils existent (le releveur n'envoie jamais « lock ») */
+const WITH_DEL=['abonnes','releves','paiements'];   /* « del:false » rend vie à un enregistrement supprimé */
 const pick=(o,fs)=>{const r={};fs.forEach(f=>{if(o[f]!==undefined)r[f]=o[f]});return r};
 const hasTarif=r=>r.prix!==undefined&&r.prix!==null;
 function fsVal(v){
@@ -541,7 +543,7 @@ function applyRemote(d,key,doc){
 function buildWrite(d,pid,key,id,e){
   const name='projects/'+pid+'/databases/(default)/documents/'+COLS[key]+'/'+id;
   let f={};
-  if(e.del){f={del:true,upd:e.t}}
+  if(e.del){f={del:true,upd:e.t};if(key==='releves')f.lock=false}
   else if(key==='params'||key==='roles'){
     FIELDS[key].forEach(k=>{let v=d[key][k];if(v===undefined)v=null;f[k]=v});
   } else if(key==='factures'){
@@ -551,11 +553,44 @@ function buildWrite(d,pid,key,id,e){
   } else {
     const src=d[key].find(x=>x.id===id);
     if(!src)return null;
-    FIELDS[key].forEach(k=>{let v=src[k];if(v===undefined)v=null;f[k]=v});
+    FIELDS[key].forEach(k=>{let v=src[k];if(v===undefined){if(OPTIONAL.includes(k))return;v=null}f[k]=v});
+    if(WITH_DEL.includes(key))f.del=false;
   }
   const fields={};Object.keys(f).forEach(k=>{fields[k]=fsVal(f[k])});
   return {update:{name,fields},updateMask:{fieldPaths:Object.keys(f)},
           updateTransforms:[{fieldPath:'srv',setToServerValue:'REQUEST_TIME'}]};
+}
+
+/* Lecture d'un fichier CSV (séparateur ; , ou tabulation, guillemets, BOM) */
+function parseCsv(txt){
+  txt=String(txt).replace(/^﻿/,'');
+  const first=txt.split(/\r?\n/)[0]||'';
+  const sep=[';','\t',','].sort((a,b)=>first.split(b).length-first.split(a).length)[0];
+  const rows=[];let row=[],cur='',q=false;
+  const endRow=()=>{row.push(cur);cur='';if(row.some(x=>x.trim()!==''))rows.push(row);row=[]};
+  for(let i=0;i<txt.length;i++){
+    const c=txt[i];
+    if(q){if(c==='"'){if(txt[i+1]==='"'){cur+='"';i++}else q=false}else cur+=c}
+    else if(c==='"')q=true;
+    else if(c===sep){row.push(cur);cur=''}
+    else if(c==='\n'||c==='\r'){if(c==='\r'&&txt[i+1]==='\n')i++;endRow()}
+    else cur+=c;
+  }
+  if(cur!==''||row.length)endRow();
+  return rows;
+}
+/* Colonnes d'une liste d'abonnés : en-têtes reconnus, sinon ordre nom;téléphone;adresse;compteur;index */
+function mapAbonnesCsv(rows,normFn){
+  if(!rows.length)return [];
+  const H=rows[0].map(x=>normFn(x));
+  const has=H.some(h=>h.includes('nom'));
+  const find=(...ks)=>H.findIndex(h=>ks.some(k=>h.includes(k)));
+  const ix=has?{nom:find('nom'),tel:find('tel','phone'),adresse:find('adresse','quartier','lieu'),compteur:find('compteur'),index:find('index')}:{nom:0,tel:1,adresse:2,compteur:3,index:4};
+  return rows.slice(has?1:0).map(r=>{
+    const g=i=>i>=0&&i<r.length?String(r[i]).trim():'';
+    const n=g(ix.index).replace(/\s/g,'').replace(',','.');
+    return {nom:g(ix.nom),tel:g(ix.tel),adresse:g(ix.adresse),compteur:g(ix.compteur),indexInit:n!==''&&!isNaN(+n)&&+n>=0?+n:''};
+  });
 }
 /*END-PURE*/
 
@@ -594,6 +629,41 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 const abByName=n=>db.abonnes.find(a=>norm(a.nom)===norm(n));
 const canShareFiles=()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.pdf',{type:'application/pdf'})]}))}catch(e){return false}};
 function denied(){toast('Action réservée à l\'administrateur')}
+/* Le releveur peut corriger ou annuler ses propres relevés : récents (48 h), non verrouillés (facture émise / encaissement par l'administrateur) */
+const RV_WINDOW=48*3600*1000;
+const canRvEdit=r=>!!r&&isReleveur()&&r.by===myEmail()&&!r.lock&&Date.now()-(r.upd||0)<RV_WINDOW;
+const hasLater=o=>db.releves.some(x=>x.abId===o.abId&&x.id!==o.id&&x.annee*12+x.mois>o.annee*12+o.mois);
+function lockReleve(id){   /* l'administrateur verrouille un relevé dès qu'une facture est émise ou un encaissement saisi */
+  if(!syncOn()||!isAdmin())return;
+  const r=db.releves.find(x=>x.id===id);if(!r||r.lock)return;
+  r.lock=true;r.upd=Date.now();queue('releves',id);save();
+}
+function removeReleve(id){   /* supprime le relevé et ses encaissements ; la suppression est propagée aux autres téléphones */
+  db.paiements.filter(p=>p.relId===id).forEach(p=>queue('paiements',p.id,true));
+  db.paiements=db.paiements.filter(p=>p.relId!==id);
+  db.releves=db.releves.filter(x=>x.id!==id);queue('releves',id,true);
+  if(lastId===id)lastId=null;
+  save();
+}
+function askRemove(id){
+  const o=db.releves.find(x=>x.id===id);if(!o)return false;
+  const per=o.nom+' ('+MOIS[o.mois]+' '+o.annee+')';
+  if(isReleveur()){
+    if(!canRvEdit(o)){toast(o.lock?'Relevé verrouillé (facture émise ou encaissement) : demandez à l\'administrateur.':'Vous ne pouvez annuler que vos relevés des dernières 48 h.');return false}
+    if(hasLater(o)){toast('Un relevé plus récent existe pour cet abonné : annulez-le d\'abord.');return false}
+    if(!confirm('Annuler le relevé de '+per+' ?\nVous pourrez le ressaisir ensuite.'))return false;
+  } else {
+    if(!isAdmin()){denied();return false}
+    const ps=db.paiements.filter(p=>p.relId===id&&!p.x),tot=ps.reduce((s,p)=>s+(+p.montant||0),0);
+    if(!confirm('Supprimer définitivement le relevé de '+per+' ?'+(ps.length?'\n\n⚠ '+ps.length+' encaissement(s) ('+fmt(tot)+' '+db.params.devise+') seront aussi supprimés.':'')+(syncOn()?'\nLe releveur pourra ressaisir ce mois.':'')))return false;
+  }
+  const was=editId===id;
+  removeReleve(id);
+  if(was)resetForm();
+  showLast();renderList();
+  toast(isReleveur()?'Relevé annulé ✔ — vous pouvez le ressaisir':'Relevé supprimé ✔');
+  return true;
+}
 
 /* ===================== NAVIGATION ===================== */
 function go(t){
@@ -617,7 +687,7 @@ function applyRole(){
   show('nav button[data-t=saisie]',adm||rv);show('nav button[data-t=releves]',adm||rv);
   show('nav button[data-t=abonnes]',adm||rv);show('nav button[data-t=recap]',adm);
   ['#c-tarifs','#c-entete','#c-donnees'].forEach(x=>show(x,adm));
-  show('#c-reset',adm&&!lock);show('#btn-import',adm&&!lock);
+  show('#c-reset',adm);show('#btn-import',adm);
   $('#d-hint').style.display=adm&&lock?'block':'none';
   show('#a-new',adm);show('#a-csv',adm);show('#l-statut',adm);
   $('#f-ancien').readOnly=rv;
@@ -651,11 +721,11 @@ function facture(id){
 }
 function downloadFacture(id){
   const f=facture(id);if(!f)return;
-  download(f.name,f.blob);toast('Facture '+f.num+' générée ✔');
+  download(f.name,f.blob);toast('Facture '+f.num+' générée ✔');lockReleve(id);
 }
 async function shareFacture(id){
   const f=facture(id);if(!f)return;
-  const file=new File([f.blob],f.name,{type:'application/pdf'});
+  const file=new File([f.blob],f.name,{type:'application/pdf'});lockReleve(id);
   try{
     if(canShareFiles())await navigator.share({files:[file],title:'Facture '+f.num});
     else download(f.name,f.blob);
@@ -665,7 +735,7 @@ async function shareFacture(id){
 /* ===================== ENCAISSEMENTS ===================== */
 function addPaiement(relId,montant,date){
   const p={id:uid(),relId,montant:+montant,date:date||todayStr(),by:myEmail(),x:false,xby:null,upd:Date.now()};
-  db.paiements.push(p);queue('paiements',p.id);return p;
+  db.paiements.push(p);queue('paiements',p.id);lockReleve(relId);return p;
 }
 function cancelPaiement(id){
   const p=db.paiements.find(x=>x.id===id);if(!p||p.x)return;
@@ -726,11 +796,14 @@ function refreshNoms(){
 }
 function showActions(on){
   $('#btn-cancel').style.display=on?'block':'none';$('#btn-del').style.display=on?'block':'none';
-  $('#btn-pdf').style.display=on?'block':'none';$('#btn-share').style.display=on&&canShareFiles()?'block':'none';
-  $('#btn-pay').style.display=on?'block':'none';$('#f-paybox').style.display=on||isReleveur()?'none':'block';
+  const rv=isReleveur();
+  $('#btn-del').textContent=rv?'Annuler ce relevé':'Supprimer ce relevé';
+  $('#btn-pdf').style.display=on&&!rv?'block':'none';$('#btn-share').style.display=on&&!rv&&canShareFiles()?'block':'none';
+  $('#btn-pay').style.display=on&&!rv?'block':'none';$('#f-paybox').style.display=on||isReleveur()?'none':'block';
 }
 function resetForm(){
   editId=null; autoAncien=true;
+  $('#f-nom').readOnly=false;$('#f-mois').disabled=false;$('#f-annee').disabled=false;
   resetFormLabels();
   $('#f-nom').value=''; $('#f-mois').value=new Date().getMonth(); $('#f-annee').value=db.params.annee;
   $('#f-ancien').value=''; $('#f-nouveau').value=''; $('#f-paye').value=''; $('#f-date').value='';
@@ -807,6 +880,17 @@ function showLast(){
 }
 /* Releveur : il ne peut que CRÉER un relevé (nouvel index) ; l'ancien index est imposé par l'application */
 function saveReading(){
+  if(editId){   /* correction d'un de ses relevés : seul le nouvel index change */
+    const o=db.releves.find(x=>x.id===editId);
+    if(!o||!canRvEdit(o)){toast('Correction impossible : relevé verrouillé ou trop ancien.');resetForm();return}
+    if(hasLater(o)){toast('Un relevé plus récent existe pour cet abonné : annulez-le d\'abord.');return}
+    const nv=formRecord().nouveau;
+    if(isNaN(nv)){toast('Saisissez le nouvel index.');return}
+    if(nv<o.ancien){toast('Le nouvel index est inférieur à l\'ancien ('+fmt(o.ancien)+').');return}
+    o.nouveau=nv;o.upd=Date.now();queue('releves',editId);
+    if(save()){toast('Relevé corrigé ✔');resetForm();go('releves')}
+    return;
+  }
   const r=formRecord(),ab=abByName(r.nom);
   if(!ab){toast('Choisissez un abonné dans la liste');return}
   const li=dernierIndex(db.releves,ab.nom);
@@ -851,11 +935,8 @@ $('#btn-save').onclick=()=>{
 };
 $('#btn-cancel').onclick=()=>{resetForm();go('releves')};
 $('#btn-del').onclick=()=>{
-  if(!isAdmin()){denied();return}
-  if(!editId||!confirm('Supprimer définitivement ce relevé ?'))return;
-  db.releves=db.releves.filter(x=>x.id!==editId);queue('releves',editId,true);
-  if(lastId===editId)lastId=null;
-  save();resetForm();showLast();toast('Relevé supprimé');go('releves');
+  if(!editId)return;
+  if(askRemove(editId))go('releves');
 };
 $('#btn-pdf').onclick=()=>editId&&downloadFacture(editId);
 $('#btn-share').onclick=()=>editId&&shareFacture(editId);
@@ -864,11 +945,13 @@ $('#last-pdf').onclick=()=>lastId&&downloadFacture(lastId);
 $('#last-share').onclick=()=>lastId&&shareFacture(lastId);
 function editRecord(id){
   const r=db.releves.find(x=>x.id===id);if(!r)return;
+  if(isReleveur()&&!canRvEdit(r)){toast(r.lock?'Relevé verrouillé (facture émise ou encaissement) : demandez à l\'administrateur.':'Vous ne pouvez corriger que vos relevés des dernières 48 h.');return}
   editId=id;autoAncien=false;
   $('#titreForm').textContent='Modifier le relevé';
   $('#f-nom').value=r.nom;$('#f-mois').value=r.mois;$('#f-annee').value=r.annee;
   $('#f-ancien').value=r.ancien;$('#f-nouveau').value=r.nouveau;$('#f-paye').value='';$('#f-date').value='';
   $('#btn-save').textContent='Mettre à jour';
+  if(isReleveur()){$('#titreForm').textContent='Corriger le relevé';$('#btn-save').textContent='Enregistrer la correction';$('#f-nom').readOnly=true;$('#f-mois').disabled=true;$('#f-annee').disabled=true}
   showActions(true);suggestAncien();updatePreview();go('saisie');
 }
 function newFor(abId){
@@ -886,7 +969,8 @@ function renderList(){
     $('#l-tot').innerHTML=`<div>Relevés<b>${list.length}</b></div><div>m³ au total<b>${fmt(list.reduce((s,r)=>s+(r.nouveau-r.ancien),0))}</b></div><div>${MOIS[new Date().getMonth()]}<b>${db.releves.filter(r=>r.annee===new Date().getFullYear()&&r.mois===new Date().getMonth()).length}/${db.abonnes.length}</b></div>`;
     $('#l-list').innerHTML=list.length?list.map(r=>`<div class="item" style="cursor:default">
       <span class="n">${esc(r.nom)}</span><span class="r">${fmt(r.nouveau-r.ancien)} m³</span>
-      <span class="s">${MOIS[r.mois]} ${r.annee}</span><span class="s r" style="font-weight:400">${fmt(r.ancien)} → ${fmt(r.nouveau)}</span></div>`).join('')
+      <span class="s">${MOIS[r.mois]} ${r.annee}</span><span class="s r" style="font-weight:400">${fmt(r.ancien)} → ${fmt(r.nouveau)}</span>
+      ${canRvEdit(r)?`<div class="acts"><button class="sm" data-rvedit="${r.id}">✏️ Corriger</button><button class="sm dan" data-rvdel="${r.id}">Annuler</button></div>`:(r.by===myEmail()&&r.lock?'<span class="s">🔒 Verrouillé par l\'administrateur</span>':'')}</div>`).join('')
       :'<div class="empty">Aucun relevé.<br>Synchronisez pour récupérer les relevés précédents.</div>';
     return;
   }
@@ -897,10 +981,12 @@ function renderList(){
     <span class="n">${esc(r.nom)}</span><span class="r">${fmt(c.total)} ${dev}</span>
     <span class="s">${MOIS[r.mois]} ${r.annee} · ${fmt(c.conso)} m³${r.by&&r.by!==myEmail()?' · relevé par '+esc(r.by):''}</span><span class="r"><span class="badge ${c.statut}">${c.statut}</span></span>
     ${c.reste>0?`<span class="s">Reste à payer : ${fmt(c.reste)} ${dev}</span>`:''}
-    <div class="acts">${c.reste>0?`<button class="sm" data-pay="${r.id}">💰 Encaisser</button>`:''}<button class="sm sec" data-pdf="${r.id}">📄 Facture PDF</button></div></div>`}).join('')
+    <div class="acts">${c.reste>0?`<button class="sm" data-pay="${r.id}">💰 Encaisser</button>`:''}<button class="sm sec" data-pdf="${r.id}">📄 Facture PDF</button><button class="sm sec" data-edit="${r.id}">✏️ Modifier</button><button class="sm dan" data-del="${r.id}">🗑 Supprimer</button></div></div>`}).join('')
     :'<div class="empty">Aucun relevé.<br>Ajoutez-en depuis l\'onglet Saisie.</div>';
 }
 $('#l-list').addEventListener('click',e=>{
+  const be=e.target.closest('button[data-edit],button[data-rvedit]');if(be){editRecord(be.dataset.edit||be.dataset.rvedit);return}
+  const bd=e.target.closest('button[data-del],button[data-rvdel]');if(bd){askRemove(bd.dataset.del||bd.dataset.rvdel);return}
   const bp=e.target.closest('button[data-pay]');if(bp){openPay(bp.dataset.pay);return}
   const b=e.target.closest('button[data-pdf]');
   if(b){downloadFacture(b.dataset.pdf);return}
@@ -1040,23 +1126,75 @@ $('#btn-csv').onclick=()=>{
   download('releves_eau_'+todayStr()+'.csv','﻿'+[head.map(q).join(';'),...rows].join('\r\n'),'text/csv;charset=utf-8');
 };
 $('#btn-json').onclick=()=>{if(!isAdmin()){denied();return}download('sauvegarde_suivi_eau_'+todayStr()+'.json',JSON.stringify(db,null,1),'application/json')};
-$('#btn-import').onclick=()=>{if(!isAdmin()||syncOn()){denied();return}$('#f-import').click()};
-$('#f-import').onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
-  const rd=new FileReader();
-  rd.onload=()=>{try{
-    const d=JSON.parse(rd.result);
-    if(!d.params||!Array.isArray(d.releves))throw 0;
-    if(!confirm('Remplacer toutes les données actuelles par cette sauvegarde ('+d.releves.length+' relevés) ?'))return;
-    db=migrate(d);save();lastId=null;refreshNoms();resetForm();showLast();renderParams();toast('Sauvegarde restaurée ✔');
-  }catch(x){toast('Fichier de sauvegarde invalide')}};
-  rd.readAsText(f);e.target.value='';
+$('#btn-import').onclick=()=>{if(!isAdmin()){denied();return}$('#f-import').click()};
+/* Remplacement complet par une base importée, en conservant les rôles (aucun risque de se verrouiller dehors) */
+function replaceAllData(nd){
+  const now=Date.now();
+  if(syncOn()){
+    ['abonnes','releves','paiements'].forEach(k=>{
+      const keep=new Set(nd[k].map(x=>x.id));
+      db[k].forEach(x=>{if(!keep.has(x.id)||k==='paiements')queue(k,x.id,true)});   /* supprimés ailleurs aussi */
+    });
+  }
+  nd.roles=db.roles;
+  nd.params.seq=Math.max(+nd.params.seq||0,+db.params.seq||0);nd.params.upd=now;
+  if(syncOn())nd.paiements.forEach(p=>{p.id=uid()});         /* nouveaux identifiants : restauration exacte, sans annulation héritée */
+  ['abonnes','releves','paiements'].forEach(k=>nd[k].forEach(x=>{x.upd=now}));
+  nd.releves.forEach(r=>{if(hasTarif(r))r.fupd=now});
+  db=hydrate(nd);
+  if(syncOn()){queueAll();saveSync()}
+}
+function importAbonnesCsv(txt){
+  const rows=mapAbonnesCsv(parseCsv(txt),norm).filter(r=>r.nom);
+  if(!rows.length){toast('Aucun abonné reconnu dans ce fichier. Colonnes attendues : Nom et prénom ; Téléphone ; Adresse ; N° compteur ; Index initial.');return}
+  if(rows.length>2000){toast('Fichier trop volumineux (2000 abonnés maximum).');return}
+  const known=new Set(db.abonnes.map(a=>norm(a.nom)));let add=0,skip=0;const now=Date.now();
+  const fresh=[];
+  rows.forEach(r=>{const k=norm(r.nom);if(known.has(k)){skip++;return}known.add(k);fresh.push(r)});
+  if(!fresh.length){toast('Aucun nouvel abonné : les '+skip+' noms existent déjà.');return}
+  if(!confirm('Ajouter '+fresh.length+' abonné(s) à la liste ?'+(skip?'\n('+skip+' déjà présent(s) seront ignorés.)':'')))return;
+  fresh.forEach(r=>{const a={id:uid(),...r,upd:now};db.abonnes.push(a);queue('abonnes',a.id);add++});
+  if(save()){refreshNoms();renderAbonnes();toast(add+' abonné(s) importé(s) ✔'+(skip?' · '+skip+' ignoré(s)':''))}
+}
+async function restoreJson(txt){
+  let d;
+  try{d=JSON.parse(txt);if(!d||!d.params||!Array.isArray(d.releves))throw 0}catch(x){toast('Fichier de sauvegarde invalide');return}
+  const on=syncOn();
+  if(!confirm('Remplacer toutes les données actuelles par cette sauvegarde ('+d.releves.length+' relevés)?'+(on?'\n\nLa synchronisation est active : les données en ligne et le téléphone du releveur seront aussi remplacés.':'')))return;
+  if(on&&navigator.onLine)await syncNow(false);          /* récupère d'abord les relevés saisis par le releveur */
+  let nd;try{nd=migrate(d)}catch(x){toast('Fichier de sauvegarde invalide');return}
+  replaceAllData(nd);
+  if(!save())return;
+  lastId=null;refreshNoms();resetForm();showLast();renderParams();renderAbonnes();renderList();
+  toast('Sauvegarde restaurée ✔'+(on?' — envoi en cours':''));
+  if(on)scheduleSync(300);
+}
+$('#f-import').onchange=async e=>{
+  const f=e.target.files[0];e.target.value='';if(!f)return;
+  if(!isAdmin()){denied();return}
+  let txt;try{txt=await f.text()}catch(x){toast('Lecture du fichier impossible');return}
+  txt=txt.replace(/^﻿/,'').trim();
+  if(!txt){toast('Fichier vide');return}
+  if(txt[0]==='{')restoreJson(txt);else importAbonnesCsv(txt);
 };
-$('#btn-reset').onclick=()=>{
-  if(!isAdmin()||syncOn()){denied();return}
-  if(!confirm('Effacer TOUS les relevés, abonnés et réglages ? Cette action est définitive.'))return;
+$('#btn-reset').onclick=async()=>{
+  if(!isAdmin()){denied();return}
+  const on=syncOn();
+  if(!confirm(on?'Effacer TOUS les relevés, abonnés, encaissements et réglages ?\n\nLa synchronisation est active : les données en ligne seront aussi effacées, et le téléphone du releveur sera vidé à sa prochaine synchronisation. Action définitive.'
+    :'Effacer TOUS les relevés, abonnés et réglages ? Cette action est définitive.'))return;
   if(!confirm('Dernière confirmation : tout effacer ?'))return;
-  db=migrate(defaults());save();lastId=null;refreshNoms();resetForm();showLast();renderParams();toast('Données effacées');
+  if(on){
+    if(!navigator.onLine){toast('Connectez-vous à internet pour effacer aussi les données en ligne.');return}
+    await syncNow(false);                                  /* évite de laisser des relevés du releveur non encore reçus */
+    if(S.errKind&&S.errKind!=='offline'){toast('Synchronisation impossible : effacement annulé ('+(S.err||'erreur')+').');return}
+    ['abonnes','releves','paiements'].forEach(k=>db[k].forEach(x=>queue(k,x.id,true)));
+  }
+  const roles=db.roles;
+  db=migrate(defaults());db.roles=roles;db.params.upd=Date.now();
+  if(on){queue('params','main');saveSync()}
+  save();lastId=null;refreshNoms();resetForm();showLast();renderParams();renderAbonnes();renderList();
+  toast('Données effacées'+(on?' — envoi en cours':'')+' ✔');
+  if(on)scheduleSync(300);
 };
 
 /* ===================== SYNCHRONISATION (Firebase, API REST, hors connexion) ===================== */
@@ -1233,7 +1371,7 @@ async function syncNow(manual){
   finally{
     syncing=false;saveSync();
     applyRole();renderPill();renderSync();refreshUI();
-    if(S.rejected&&isReleveur())toast('Un relevé a été refusé par le serveur (déjà saisi ou non autorisé).');
+    if(S.rejected&&isReleveur())toast('Un relevé a été refusé par le serveur (déjà saisi, verrouillé par l\'administrateur ou délai de 48 h dépassé). Les données officielles ont été rechargées.');
     else if(manual)toast(ok?'Synchronisé ✔':(S.errKind==='offline'?'Hors connexion : modifications conservées':S.err||'Synchronisation impossible'));
     if(again){again=false;scheduleSync(800)}
   }
