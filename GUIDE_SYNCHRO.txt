@@ -28,9 +28,11 @@ PRINCIPE
  3. Authentication > Utilisateurs > Ajouter : créez 2 comptes (e-mail + mot de passe) :
     l'administrateur et le releveur. (Si ces comptes existent déjà, réutilisez-les.)
  4. Firestore Database : créez la base si ce n'est pas fait (mode production).
- 5. Firestore > Règles : collez le contenu de firestore.rules (voir les consignes en tête du
-    fichier : remplacez admin@exemple.com par l'e-mail de l'administrateur, en minuscules ;
-    si vous avez déjà des règles, ajoutez-y seulement les blocs « eau »). Cliquez « Publier ».
+ 5. Firestore > Règles : utilisez le fichier firestore.rules fourni dans l'archive corrigée.
+    Il regroupe les règles Gestion Loyers et Suivi Eau et contient l'adresse administrateur
+    kgmgestloyer@gmail.com. Si cette adresse change, remplacez-la dans isEauAdmin().
+    Vérifiez que les règles Loyers correspondent bien à celles déjà utilisées dans votre projet,
+    puis cliquez « Publier ». Ne collez pas ce fichier dans un bloc match déjà existant.
     IMPORTANT : si vous aviez publié la version précédente (avec « encaisseur »), republiez ce
     nouveau fichier.
  6. Paramètres du projet (roue dentée) > Vos applications > application Web (</>) :
