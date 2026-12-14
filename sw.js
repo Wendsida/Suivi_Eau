@@ -1,6 +1,6 @@
 /* Service worker : met l'application en cache pour un usage 100 % hors connexion.
    Changez le numéro de version ci-dessous à chaque mise à jour de l'application. */
-const CACHE = 'suivi-eau-v4';
+const CACHE = 'suivi-eau-v5';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

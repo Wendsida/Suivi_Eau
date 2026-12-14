@@ -9,7 +9,10 @@ PRINCIPE
     * ne voit aucune facture, aucun montant, aucun encaissement, aucun tarif ;
     * ne peut pas modifier la liste des abonnés (ni en ajouter) ;
     * ne peut pas modifier l'ancien index (il est imposé : dernier index connu, ou index initial
-      du compteur) ni corriger un relevé existant : seul l'administrateur le peut.
+      du compteur) ;
+    * peut CORRIGER ou ANNULER son propre relevé (onglet Relevés : « Corriger » / « Annuler »)
+      pendant 48 heures, tant que l'administrateur ne l'a pas verrouillé (voir plus bas) et
+      qu'aucun relevé plus récent n'existe pour cet abonné. Après annulation, il peut le ressaisir.
   Ces interdictions sont appliquées par l'application ET par le serveur (règles Firestore) :
   même un téléphone modifié ne pourrait pas les contourner.
 - Chaque téléphone garde toutes ses données : l'application marche sans internet. Les relevés
@@ -60,14 +63,26 @@ PRINCIPE
 POINTS À SAVOIR
 - Un seul relevé par abonné et par mois pour le releveur (un doublon est bloqué). Il ne peut pas
   saisir un mois antérieur au dernier relevé de l'abonné, ni un nouvel index inférieur à l'ancien.
-- Erreur de saisie du releveur : l'administrateur corrige le relevé (onglet Relevés), le releveur
-  reçoit la correction à sa prochaine synchro.
+- Erreur de saisie du releveur : il corrige ou annule lui-même son relevé (48 h, sauf verrou).
+  L'administrateur peut toujours le modifier (« Modifier ») ou le supprimer (« Supprimer »),
+  à tout moment ; le releveur peut ensuite ressaisir ce relevé.
+- VERROU : dès que l'administrateur enregistre un encaissement ou télécharge / partage la
+  facture PDF d'un relevé, ce relevé est verrouillé : le releveur ne peut plus le toucher
+  (« 🔒 Verrouillé par l'administrateur »). Supprimer un relevé supprime aussi ses encaissements.
 - Les numéros de facture sont attribués par l'administrateur (ordre chronologique), donc uniques.
 - Hors connexion : l'indicateur affiche le nombre de modifications en attente ; elles partent
   toutes seules au retour du réseau (vous pouvez aussi toucher l'indicateur).
-- Quand la synchronisation est active, « Restaurer une sauvegarde » et « Effacer toutes les
-  données » sont désactivés pour éviter d'écraser les données en ligne. Faites quand même des
-  sauvegardes .json régulières (Réglages > Données, administrateur).
+- IMPORT (administrateur, Réglages > Données > « Importer un fichier ») :
+    * un fichier .json (sauvegarde) remplace toutes les données, y compris en ligne et sur le
+      téléphone du releveur à sa prochaine synchro ; les droits (releveurs) sont conservés ;
+    * un fichier .csv (liste d'abonnés) AJOUTE les nouveaux abonnés (les noms déjà présents sont
+      ignorés). Colonnes : Nom et prénom ; Téléphone ; Adresse ; N° compteur ; Index initial
+      (en-tête facultatif, séparateur ; , ou tabulation).
+- EFFACER TOUTES LES DONNÉES (administrateur, Réglages > Données) : double confirmation. En mode
+  synchronisé, les données en ligne sont aussi effacées et le téléphone du releveur est vidé à sa
+  prochaine synchro. Les droits (releveurs) et la connexion sont conservés. Action définitive :
+  faites d'abord une sauvegarde .json.
+- Faites des sauvegardes .json régulières (Réglages > Données, administrateur).
 - Pour retirer l'accès du releveur : supprimez son e-mail de la liste (ou désactivez son compte
   dans Firebase > Authentication).
 - Coût : l'usage normal reste très en dessous du quota gratuit de Firebase.
