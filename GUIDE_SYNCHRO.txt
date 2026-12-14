@@ -1,0 +1,77 @@
+SUIVI EAU – SYNCHRONISER 2 TÉLÉPHONES (administrateur + releveur)
+===================================================================
+
+PRINCIPE
+- Téléphone 1 = ADMINISTRATEUR : tous les droits (abonnés, relevés, tarifs, factures PDF,
+  encaissements, récapitulatif).
+- Téléphone 2 = RELEVEUR (uniquement) : il choisit un abonné dans la liste et saisit le NOUVEL
+  index. Il voit la consommation en m3 mais :
+    * ne voit aucune facture, aucun montant, aucun encaissement, aucun tarif ;
+    * ne peut pas modifier la liste des abonnés (ni en ajouter) ;
+    * ne peut pas modifier l'ancien index (il est imposé : dernier index connu, ou index initial
+      du compteur) ni corriger un relevé existant : seul l'administrateur le peut.
+  Ces interdictions sont appliquées par l'application ET par le serveur (règles Firestore) :
+  même un téléphone modifié ne pourrait pas les contourner.
+- Chaque téléphone garde toutes ses données : l'application marche sans internet. Les relevés
+  partent automatiquement dès que le réseau revient (indicateur en haut à droite).
+- Quand le releveur enregistre un relevé, l'administrateur le reçoit à sa prochaine synchro :
+  l'application y ajoute automatiquement le tarif en vigueur et le numéro de facture. L'administrateur
+  peut alors encaisser et télécharger la facture comme d'habitude.
+
+ÉTAPE 1 – FIREBASE (console.firebase.google.com)
+ 1. Utilisez le projet Firebase déjà créé pour « Gestion Loyers » (les données de l'eau sont
+    rangées à part, dans des collections eau_...), ou créez-en un nouveau.
+ 2. Authentication > Méthode de connexion : activez « E-mail/Mot de passe ».
+ 3. Authentication > Utilisateurs > Ajouter : créez 2 comptes (e-mail + mot de passe) :
+    l'administrateur et le releveur. (Si ces comptes existent déjà, réutilisez-les.)
+ 4. Firestore Database : créez la base si ce n'est pas fait (mode production).
+ 5. Firestore > Règles : collez le contenu de firestore.rules (voir les consignes en tête du
+    fichier : remplacez admin@exemple.com par l'e-mail de l'administrateur, en minuscules ;
+    si vous avez déjà des règles, ajoutez-y seulement les blocs « eau »). Cliquez « Publier ».
+    IMPORTANT : si vous aviez publié la version précédente (avec « encaisseur »), republiez ce
+    nouveau fichier.
+ 6. Paramètres du projet (roue dentée) > Vos applications > application Web (</>) :
+    copiez le bloc de configuration (apiKey, projectId, ...).
+
+ÉTAPE 2 – PUBLIER L'APPLICATION (GitHub Pages, comme pour Loyers)
+ 1. Créez un dépôt (ex. « eau ») et déposez : index.html, sw.js, manifest.webmanifest,
+    icon-192.png, icon-512.png.
+ 2. Settings > Pages : branche main, dossier « / (root) ». Notez l'adresse obtenue.
+ 3. Sur chaque téléphone : ouvrez l'adresse (avec internet), puis « Ajouter à l'écran d'accueil ».
+
+ÉTAPE 3 – TÉLÉPHONE ADMINISTRATEUR
+ 1. Réglages > Synchronisation : collez la configuration Firebase, saisissez l'e-mail et le mot
+    de passe de l'administrateur, « Se connecter et synchroniser ».
+ 2. Toutes les données déjà saisies sur ce téléphone sont envoyées en ligne.
+ 3. Dans « E-mails des releveurs autorisés », écrivez l'e-mail du releveur puis
+    « Enregistrer les releveurs ».
+ 4. Pour chaque abonné, renseignez l'INDEX INITIAL du compteur (onglet Abonnés) : c'est l'ancien
+    index que le releveur verra pour le tout premier relevé. Sans lui, le releveur ne peut pas
+    saisir le premier relevé de cet abonné.
+
+ÉTAPE 4 – TÉLÉPHONE RELEVEUR
+ 1. Réglages > Synchronisation : collez la même configuration, saisissez l'e-mail et le mot de
+    passe du releveur, « Se connecter et synchroniser ».
+ 2. Si ce téléphone contenait des données, l'application demande confirmation : elles sont
+    remplacées par celles de l'administrateur.
+ 3. Onglet Saisie : choisir l'abonné > le mois > saisir le nouvel index > « Enregistrer le relevé ».
+    L'onglet Abonnés indique « à relever » / « ✔ relevé ce mois » pour chaque abonné.
+
+POINTS À SAVOIR
+- Un seul relevé par abonné et par mois pour le releveur (un doublon est bloqué). Il ne peut pas
+  saisir un mois antérieur au dernier relevé de l'abonné, ni un nouvel index inférieur à l'ancien.
+- Erreur de saisie du releveur : l'administrateur corrige le relevé (onglet Relevés), le releveur
+  reçoit la correction à sa prochaine synchro.
+- Les numéros de facture sont attribués par l'administrateur (ordre chronologique), donc uniques.
+- Hors connexion : l'indicateur affiche le nombre de modifications en attente ; elles partent
+  toutes seules au retour du réseau (vous pouvez aussi toucher l'indicateur).
+- Quand la synchronisation est active, « Restaurer une sauvegarde » et « Effacer toutes les
+  données » sont désactivés pour éviter d'écraser les données en ligne. Faites quand même des
+  sauvegardes .json régulières (Réglages > Données, administrateur).
+- Pour retirer l'accès du releveur : supprimez son e-mail de la liste (ou désactivez son compte
+  dans Firebase > Authentication).
+- Coût : l'usage normal reste très en dessous du quota gratuit de Firebase.
+- Mise à jour de l'application : remplacez les fichiers dans le dépôt GitHub ; les téléphones
+  la récupèrent à la prochaine ouverture avec internet (parfois à la deuxième ouverture).
+- Données existantes : les anciens « montants payés » sont convertis automatiquement en
+  encaissements au premier lancement de cette version.

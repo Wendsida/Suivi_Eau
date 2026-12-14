@@ -1,0 +1,1350 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F4E78">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Suivi Eau">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>Suivi Eau</title>
+<style>
+:root{--bg:#f3f6fa;--card:#fff;--txt:#1b2733;--muted:#66788a;--pri:#1F4E78;--pri2:#2b6aa0;--line:#d9e2ec;--ok:#0f7b3f;--okb:#d9f2e3;--warn:#8a5a00;--warnb:#fff0c7;--bad:#a4161a;--badb:#fde0e0;--inp:#fffbe6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1720;--card:#18232f;--txt:#e6edf3;--muted:#93a4b5;--line:#2a3a4a;--inp:#223142;--okb:#12352a;--warnb:#3b2e0c;--badb:#3d1618;--ok:#5fd18f;--warn:#f0c15a;--bad:#ff8a8d}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:var(--pri);color:#fff;padding:calc(12px + env(safe-area-inset-top)) 16px 12px;position:sticky;top:0;z-index:5}
+header h1{margin:0;font-size:18px}
+main{max-width:600px;margin:0 auto;padding:12px 12px calc(86px + env(safe-area-inset-bottom))}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font-size:15px;color:var(--pri2);text-transform:uppercase;letter-spacing:.03em}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select{width:100%;font:inherit;color:var(--txt);background:var(--inp);border:1px solid var(--line);border-radius:10px;padding:11px 12px;min-height:46px}
+input:focus,select:focus{outline:2px solid var(--pri2)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.hint{font-size:12px;color:var(--muted);margin-top:4px}
+button{font:inherit;border:0;border-radius:12px;padding:13px 16px;min-height:48px;background:var(--pri);color:#fff;font-weight:600;width:100%;cursor:pointer}
+button.sec{background:transparent;color:var(--pri2);border:1px solid var(--pri2)}
+button.dan{background:var(--bad);color:#fff}
+button+button{margin-top:8px}
+.calc{display:grid;grid-template-columns:1fr auto;gap:6px 10px;font-size:15px}
+.calc b{text-align:right}
+.calc .t{border-top:1px solid var(--line);padding-top:6px;font-weight:700}
+.msg{padding:10px 12px;border-radius:10px;font-size:14px;margin-top:10px}
+.msg.ok{background:var(--okb);color:var(--ok)}.msg.warn{background:var(--warnb);color:var(--warn)}.msg.bad{background:var(--badb);color:var(--bad)}
+.item{display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:12px;border:1px solid var(--line);background:var(--card);border-radius:12px;margin-bottom:8px;cursor:pointer}
+.item .n{font-weight:700}.item .s{color:var(--muted);font-size:13px}.item .r{text-align:right;font-weight:700}
+.acts{grid-column:1/-1;display:flex;gap:8px;margin-top:6px}
+.acts button,button.sm{width:auto;min-height:36px;padding:6px 12px;font-size:13px;margin:0}
+.acts button+button{margin-top:0}
+.badge{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px}
+.badge.Soldé{background:var(--okb);color:var(--ok)}.badge.Partiel{background:var(--warnb);color:var(--warn)}.badge.Impayé{background:var(--badb);color:var(--bad)}
+.tot{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:12px}
+.tot div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center;font-size:12px;color:var(--muted)}
+.tot b{display:block;font-size:15px;color:var(--txt)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+th{color:var(--muted);font-weight:600;font-size:12px}
+tfoot td{font-weight:700;border-top:2px solid var(--pri2)}
+.scroll{overflow-x:auto}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:6}
+nav button{flex:1;background:transparent;color:var(--muted);border-radius:0;min-height:58px;font-size:11px;font-weight:600;margin:0;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+nav button+button{margin-top:0}
+nav button span{font-size:20px;line-height:1}
+nav button.on{color:var(--pri2)}
+.empty{text-align:center;color:var(--muted);padding:28px 10px}
+.toast{position:fixed;left:50%;bottom:calc(76px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:99px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9;max-width:92vw;text-align:center}
+.toast.on{opacity:1}
+.off{font-size:12px;opacity:.9;font-weight:400}
+header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.pill{background:rgba(255,255,255,.2);color:#fff;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:600;min-height:0;width:auto;margin:0;white-space:nowrap}
+.pill:empty{display:none}
+.st{padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:10px;background:var(--bg);border:1px solid var(--line)}
+.st.ok{background:var(--okb);color:var(--ok);border-color:transparent}.st.warn{background:var(--warnb);color:var(--warn);border-color:transparent}.st.bad{background:var(--badb);color:var(--bad);border-color:transparent}
+textarea{width:100%;font:inherit;color:var(--txt);background:var(--inp);border:1px solid var(--line);border-radius:10px;padding:11px 12px;resize:vertical}
+textarea:focus{outline:2px solid var(--pri2)}
+.pay{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.pay.x>span:first-child{opacity:.55;text-decoration:line-through}
+.pay .sub{color:var(--muted);font-size:12px}
+</style>
+</head>
+<body>
+<header><h1>💧 Suivi Eau</h1><button class="pill" id="pill" aria-label="État de la synchronisation"></button></header>
+<main>
+
+<!-- SAISIE -->
+<section id="s-saisie" class="on">
+  <div class="card">
+    <h2 id="titreForm">Nouveau relevé</h2>
+    <label for="f-nom">Abonné (nom et prénom)</label>
+    <input id="f-nom" list="noms" autocomplete="off" autocapitalize="words" placeholder="Choisir ou saisir un abonné">
+    <datalist id="noms"></datalist>
+    <div class="row">
+      <div><label for="f-mois">Mois</label><select id="f-mois"></select></div>
+      <div><label for="f-annee">Année</label><input id="f-annee" type="number" inputmode="numeric"></div>
+    </div>
+    <div class="row">
+      <div><label for="f-ancien">Ancien index (m³)</label><input id="f-ancien" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div><label for="f-nouveau">Nouvel index (m³)</label><input id="f-nouveau" type="number" inputmode="decimal" min="0" step="any"></div>
+    </div>
+    <div class="hint" id="f-hint"></div>
+    <div id="f-paybox"><div class="hint" style="margin-top:12px">Paiement reçu maintenant (facultatif)</div>
+    <div class="row">
+      <div><label for="f-paye">Montant payé</label><input id="f-paye" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div><label for="f-date">Date de paiement</label><input id="f-date" type="date"></div>
+    </div></div>
+  </div>
+  <div class="card">
+    <h2>Vérification</h2>
+    <div class="calc" id="f-calc"></div>
+    <div class="msg" id="f-msg"></div>
+  </div>
+  <button id="btn-save">Enregistrer</button>
+  <button id="btn-pay" class="sec" style="display:none">💰 Encaissements de ce relevé</button>
+  <button id="btn-pdf" class="sec" style="display:none">📄 Télécharger la facture (PDF)</button>
+  <button id="btn-share" class="sec" style="display:none">📤 Partager la facture</button>
+  <button id="btn-cancel" class="sec" style="display:none">Annuler la modification</button>
+  <button id="btn-del" class="dan" style="display:none">Supprimer ce relevé</button>
+
+  <div class="card" id="last" style="display:none;margin-top:12px">
+    <h2>Dernier relevé enregistré</h2>
+    <div id="last-txt" style="margin-bottom:8px"></div>
+    <div class="acts" style="margin:0">
+      <button id="last-pdf" class="sm">📄 Facture PDF</button>
+      <button id="last-share" class="sm sec" style="display:none">📤 Partager</button>
+    </div>
+  </div>
+</section>
+
+<!-- RELEVES -->
+<section id="s-releves">
+  <div class="tot" id="l-tot"></div>
+  <div class="card">
+    <input id="l-q" type="search" placeholder="Rechercher un abonné…">
+    <div class="row" style="margin-top:8px">
+      <select id="l-mois"></select>
+      <select id="l-statut"><option value="">Tous statuts</option><option>Impayé</option><option>Partiel</option><option>Soldé</option></select>
+    </div>
+  </div>
+  <div id="l-list"></div>
+</section>
+
+<!-- ENCAISSEMENT -->
+<section id="s-paiement">
+  <div class="card"><h2>Encaissement</h2><div id="pm-info"></div></div>
+  <div class="card" id="pm-form">
+    <h2>Nouvel encaissement</h2>
+    <div class="row">
+      <div><label for="pm-montant" style="margin-top:0">Montant reçu</label><input id="pm-montant" type="number" inputmode="decimal" min="0" step="any"></div>
+      <div><label for="pm-date" style="margin-top:0">Date</label><input id="pm-date" type="date"></div>
+    </div>
+    <button id="pm-add" style="margin-top:12px">💰 Encaisser</button>
+  </div>
+  <div class="card"><h2>Encaissements enregistrés</h2><div id="pm-list"></div></div>
+  <button id="pm-pdf" class="sec">📄 Facture PDF</button>
+  <button id="pm-share" class="sec" style="display:none">📤 Partager la facture</button>
+  <button id="pm-edit" class="sec" style="display:none">✏️ Modifier le relevé</button>
+  <button id="pm-back" class="sec">← Retour aux relevés</button>
+</section>
+
+<!-- ABONNES -->
+<section id="s-abonnes">
+  <div class="card">
+    <input id="a-q" type="search" placeholder="Rechercher un abonné…">
+    <button id="a-new" style="margin-top:8px">＋ Nouvel abonné</button>
+  </div>
+  <div class="card" id="a-form" style="display:none">
+    <h2 id="a-titre">Nouvel abonné</h2>
+    <label for="a-nom" style="margin-top:0">Nom et prénom *</label><input id="a-nom" autocapitalize="words">
+    <div class="row">
+      <div><label for="a-tel">Téléphone</label><input id="a-tel" type="tel" inputmode="tel"></div>
+      <div><label for="a-compteur">N° de compteur</label><input id="a-compteur"></div>
+    </div>
+    <label for="a-adresse">Adresse / quartier</label><input id="a-adresse" autocapitalize="sentences">
+    <label for="a-index">Index initial du compteur (m³)</label><input id="a-index" type="number" inputmode="decimal" min="0" step="any">
+    <div class="hint">Utilisé comme « ancien index » pour le tout premier relevé de cet abonné.</div>
+    <button id="a-save" style="margin-top:12px">Enregistrer l'abonné</button>
+    <button id="a-cancel" class="sec">Annuler</button>
+    <button id="a-del" class="dan" style="display:none">Supprimer cet abonné</button>
+  </div>
+  <div class="tot" id="a-tot"></div>
+  <div id="a-list"></div>
+  <button id="a-csv" class="sec" style="margin-top:4px">Exporter la liste des abonnés (.csv)</button>
+</section>
+
+<!-- RECAP -->
+<section id="s-recap">
+  <div class="card">
+    <label for="r-annee" style="margin-top:0">Année</label>
+    <select id="r-annee"></select>
+  </div>
+  <div class="card scroll"><table id="r-table"></table></div>
+</section>
+
+<!-- REGLAGES -->
+<section id="s-reglages">
+  <div class="card" id="c-sync">
+    <h2>Synchronisation</h2>
+    <div class="st" id="sy-status"></div>
+    <div id="sy-login">
+      <label for="sy-cfg" style="margin-top:0">Configuration Firebase (à coller)</label>
+      <textarea id="sy-cfg" rows="5" spellcheck="false" placeholder='{ "apiKey": "…", "projectId": "…" }'></textarea>
+      <label for="sy-email">E-mail du compte</label><input id="sy-email" type="email" autocomplete="username" inputmode="email" autocapitalize="none">
+      <label for="sy-pw">Mot de passe</label><input id="sy-pw" type="password" autocomplete="current-password">
+      <button id="sy-connect" style="margin-top:12px">Se connecter et synchroniser</button>
+    </div>
+    <div id="sy-on" style="display:none">
+      <div class="hint" id="sy-info"></div>
+      <button id="sy-now" style="margin-top:10px">🔄 Synchroniser maintenant</button>
+      <div id="sy-admin" style="display:none">
+        <label for="sy-cashiers">E-mails des releveurs autorisés (un par ligne)</label>
+        <textarea id="sy-cashiers" rows="3" spellcheck="false" autocapitalize="none" placeholder="releveur@exemple.com"></textarea>
+        <button id="sy-savec" class="sec" style="margin-top:8px">Enregistrer les releveurs</button>
+      </div>
+      <button id="sy-out" class="sec" style="margin-top:8px">Se déconnecter</button>
+    </div>
+  </div>
+  <div class="card" id="c-tarifs">
+    <h2>Tarifs</h2>
+    <label for="p-prix" style="margin-top:0">Prix du m³</label><input id="p-prix" type="number" inputmode="decimal" min="0" step="any">
+    <label for="p-fixe">Frais fixes mensuels par abonné</label><input id="p-fixe" type="number" inputmode="decimal" min="0" step="any">
+    <div class="row">
+      <div><label for="p-devise">Devise</label><input id="p-devise"></div>
+      <div><label for="p-annee">Année en cours</label><input id="p-annee" type="number" inputmode="numeric"></div>
+    </div>
+    <div class="hint">Le tarif est enregistré avec chaque relevé : modifier le prix ne change pas les relevés déjà saisis.</div>
+  </div>
+  <div class="card" id="c-entete">
+    <h2>En-tête des factures</h2>
+    <label for="p-structure" style="margin-top:0">Nom de la structure</label><input id="p-structure" placeholder="Ex. Comité de gestion de l'eau de …">
+    <label for="p-contact">Adresse / téléphone</label><input id="p-contact" placeholder="Ex. Secteur 5 – Tél. : 70 00 00 00">
+    <label for="p-pied">Message en bas de facture</label><input id="p-pied">
+    <button id="btn-params" style="margin-top:12px">Enregistrer les réglages</button>
+  </div>
+  <div class="card" id="c-donnees">
+    <h2>Données</h2>
+    <button id="btn-csv">Exporter les relevés vers Excel (.csv)</button>
+    <button id="btn-json" class="sec">Sauvegarde complète (.json)</button>
+    <button id="btn-import" class="sec">Restaurer une sauvegarde</button>
+    <input type="file" id="f-import" accept=".json,application/json" style="display:none">
+    <div class="hint" style="margin-top:8px">Les données restent sur ce téléphone. Faites une sauvegarde régulièrement (en cas de changement de téléphone ou d'effacement des données du navigateur).</div>
+    <div class="hint" id="d-hint" style="display:none">Synchronisation active : les données sont aussi conservées en ligne. La restauration et l'effacement total sont désactivés (déconnectez d'abord la synchronisation pour les utiliser).</div>
+  </div>
+  <div class="card" id="c-reset">
+    <button id="btn-reset" class="dan">Effacer toutes les données</button>
+  </div>
+</section>
+</main>
+
+<nav>
+  <button data-t="saisie" class="on"><span>✏️</span>Saisie</button>
+  <button data-t="releves"><span>📋</span>Relevés</button>
+  <button data-t="abonnes"><span>👥</span>Abonnés</button>
+  <button data-t="recap"><span>📊</span>Récap</button>
+  <button data-t="reglages"><span>⚙️</span>Réglages</button>
+</nav>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===================== LOGIQUE PURE (testable) ===================== */
+const KEY='suiviEau.v1';
+const MOIS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const numFact=(an,s)=>'F'+an+'-'+String(s).padStart(4,'0');
+function defaults(){return {params:{prix:500,fixe:1000,devise:'FCFA',annee:new Date().getFullYear(),structure:'',contact:'',pied:'Merci de régler votre facture avant la fin du mois.',seq:0,upd:0},abonnes:[],releves:[],paiements:[],roles:{adminEmail:'',readers:[],upd:0}}}
+const norm=s=>String(s||'').trim().toLowerCase();
+function migrate(d){
+  d.params={...defaults().params,...d.params};
+  delete d.params.cashiers;delete d.params.adminEmail;
+  d.roles={...defaults().roles,...d.roles};if(!Array.isArray(d.roles.readers))d.roles.readers=[];
+  d.abonnes=Array.isArray(d.abonnes)?d.abonnes:[];
+  d.paiements=Array.isArray(d.paiements)?d.paiements:[];
+  d.releves.forEach(r=>{
+    if(!r.abId||!d.abonnes.some(a=>a.id===r.abId)){
+      let a=d.abonnes.find(x=>norm(x.nom)===norm(r.nom));
+      if(!a){a={id:uid(),nom:String(r.nom).trim(),tel:'',adresse:'',compteur:'',indexInit:'',upd:0};d.abonnes.push(a)}
+      r.abId=a.id;
+    }
+  });
+  let seq=Math.max(+d.params.seq||0,0);
+  d.releves.filter(r=>!r.num).sort((a,b)=>(a.annee*12+a.mois)-(b.annee*12+b.mois)).forEach(r=>{r.num=numFact(r.annee,++seq)});
+  d.params.seq=seq;
+  /* anciennes données : le « montant payé » devient un encaissement (identifiant stable, donc sans doublon) */
+  d.releves.forEach(r=>{
+    if(+r.paye>0&&!d.paiements.some(p=>p.relId===r.id))
+      d.paiements.push({id:'pm_'+r.id,relId:r.id,montant:+r.paye,date:r.date||'',by:'',x:false,xby:null,upd:0});
+  });
+  return hydrate(d);
+}
+/* Champs calculés : nom de l'abonné, total payé (encaissements non annulés) et date du dernier encaissement */
+function hydrate(d){
+  const ab=new Map(d.abonnes.map(a=>[a.id,a])),sum=new Map(),last=new Map();
+  d.paiements.forEach(p=>{
+    if(p.x)return;
+    sum.set(p.relId,(sum.get(p.relId)||0)+(+p.montant||0));
+    if(!last.has(p.relId)||(p.date||'')>last.get(p.relId))last.set(p.relId,p.date||'');
+  });
+  d.releves.forEach(r=>{
+    const a=ab.get(r.abId);
+    r.nom=a?a.nom:(r.nom||'(abonné inconnu)');
+    r.paye=sum.get(r.id)||0;r.date=last.get(r.id)||'';
+  });
+  return d;
+}
+function calc(r){
+  const conso=(+r.nouveau)-(+r.ancien);
+  const montant=conso*(+r.prix);
+  const total=montant+(+r.fixe);
+  const paye=+r.paye||0;
+  const reste=total-paye;
+  const statut=paye>=total?'Soldé':(paye>0?'Partiel':'Impayé');
+  return {conso,montant,total,paye,reste,statut};
+}
+function dernierIndex(releves,nom){
+  const n=norm(nom); if(!n) return null;
+  const l=releves.filter(r=>norm(r.nom)===n).sort((a,b)=>(b.annee*12+b.mois)-(a.annee*12+a.mois));
+  return l.length?l[0].nouveau:null;
+}
+function recap(releves,annee){
+  const rows=MOIS.map(m=>({mois:m,nb:0,conso:0,montant:0,fixe:0,total:0,paye:0,reste:0}));
+  releves.filter(r=>r.annee===annee).forEach(r=>{
+    const c=calc(r),x=rows[r.mois];
+    x.nb++;x.conso+=c.conso;x.montant+=c.montant;x.fixe+=+r.fixe;x.total+=c.total;x.paye+=c.paye;x.reste+=c.reste;
+  });
+  const tot=rows.reduce((a,x)=>{for(const k of ['nb','conso','montant','fixe','total','paye','reste'])a[k]+=x[k];return a},
+    {mois:'Total',nb:0,conso:0,montant:0,fixe:0,total:0,paye:0,reste:0});
+  return {rows,tot};
+}
+/* Nombre au format français, sans caractères spéciaux (CSV / PDF) */
+function nf(n){
+  n=Math.round((+n||0)*100)/100;
+  let [i,d]=Math.abs(n).toFixed(2).split('.');
+  i=i.replace(/\B(?=(\d{3})+(?!\d))/g,' ');
+  d=d==='00'?'':d.replace(/0$/,'');
+  return (n<0?'-':'')+i+(d?','+d:'');
+}
+
+/* ---------- Générateur de PDF (A4, police Helvetica, sans bibliothèque) ---------- */
+const W_REG=[278,278,355,556,556,889,667,191,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,278,278,584,584,584,556,1015,667,667,722,722,667,611,778,722,278,500,667,556,833,722,778,667,778,722,667,611,722,667,944,667,667,611,278,278,278,469,556,333,556,556,500,556,556,278,556,556,222,222,500,222,833,556,556,556,556,333,500,278,556,500,722,500,500,500,334,260,334,584];
+const W_BOLD=[278,333,474,556,556,889,722,238,333,333,389,584,278,333,278,278,556,556,556,556,556,556,556,556,556,556,333,333,584,584,584,611,975,722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611,333,278,333,584,556,333,556,611,556,611,556,333,611,611,278,278,556,278,889,611,611,611,611,389,556,333,611,556,778,556,556,500,389,280,389,584];
+function pdfEnc(s){
+  return String(s).replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-').replace(/…/g,'...')
+    .replace(/[  ]/g,' ').replace(/[^\x20-\x7e\xa1-\xff]/g,'?');
+}
+function textWidth(s,size,bold){
+  const T=bold?W_BOLD:W_REG;let w=0;
+  for(const ch of pdfEnc(s)){
+    if(ch==='³'){w+=334;continue}
+    let b=ch.normalize('NFD')[0];const c=b.charCodeAt(0);
+    w+=(c>=32&&c<=126)?T[c-32]:556;
+  }
+  return w*size/1000;
+}
+function fit(s,size,bold,maxw){
+  s=pdfEnc(s);if(textWidth(s,size,bold)<=maxw)return s;
+  while(s.length>1&&textWidth(s+'...',size,bold)>maxw)s=s.slice(0,-1);
+  return s+'...';
+}
+const C={blue:[.12,.31,.47],lblue:[.89,.94,.98],gray:[.4,.45,.5],line:[.8,.85,.9],black:[.1,.14,.18],white:[1,1,1],
+  ok:[.06,.48,.25],warn:[.54,.35,0],bad:[.64,.09,.1]};
+function pdfInvoice(v){
+  const H=842,ops=[];
+  const col=(c,s)=>c.map(x=>x.toFixed(3)).join(' ')+(s?' RG':' rg');
+  const Y=y=>(H-y).toFixed(2);
+  const esc=s=>pdfEnc(s).replace(/([\\()])/g,'\\$1');
+  function txt(x,y,s,size,o={}){
+    const bold=!!o.bold;s=String(s);
+    const w=textWidth(s,size,bold);
+    if(o.align==='right')x-=w;else if(o.align==='center')x-=w/2;
+    const F=`/F${bold?2:1}`;
+    // « ³ » dessiné en exposant (indépendant de la police du lecteur PDF)
+    const body=s.split('³').map((p,i)=>(i?`${F} ${(size*.6).toFixed(1)} Tf ${(size*.35).toFixed(1)} Ts (3) Tj 0 Ts ${F} ${size} Tf `:'')+`(${esc(p)}) Tj`).join(' ');
+    ops.push(`BT ${col(o.color||C.black)} ${F} ${size} Tf ${x.toFixed(2)} ${Y(y)} Td ${body} ET`);
+  }
+  const rect=(x,y,w,h,c)=>ops.push(`${col(c)} ${x} ${Y(y+h)} ${w} ${h} re f`);
+  const box=(x,y,w,h,c,lw)=>ops.push(`${col(c,1)} ${lw} w ${x} ${Y(y+h)} ${w} ${h} re S`);
+  const line=(x1,y1,x2,y2,c,lw)=>ops.push(`${col(c,1)} ${lw||.7} w ${x1} ${Y(y1)} m ${x2} ${Y(y2)} l S`);
+  const dev=v.devise,L=40,R=555;
+
+  // En-tête
+  rect(0,0,595,92,C.blue);
+  txt(L,44,fit(v.structure||"Service de distribution d'eau",18,true,385),18,{bold:1,color:C.white});
+  if(v.contact)txt(L,64,fit(v.contact,9,false,385),9,{color:C.white});
+  txt(R,46,'FACTURE',24,{bold:1,color:C.white,align:'right'});
+  txt(R,66,'N° '+v.num,10,{color:C.white,align:'right'});
+
+  // Abonné / détails
+  txt(L,124,'FACTURÉ À',8,{bold:1,color:C.gray});
+  txt(L,142,fit(v.nom,14,true,260),14,{bold:1});
+  let y=159;
+  if(v.adresse){txt(L,y,fit(v.adresse,10,false,260),10);y+=15}
+  if(v.tel){txt(L,y,'Tél. : '+fit(v.tel,10,false,230),10);y+=15}
+  if(v.compteur){txt(L,y,'N° compteur : '+fit(v.compteur,10,false,200),10);y+=15}
+  txt(R,124,'DÉTAILS',8,{bold:1,color:C.gray,align:'right'});
+  txt(R,142,"Date d'émission : "+v.date,10,{align:'right'});
+  txt(R,157,'Période : '+v.periode,10,{align:'right',bold:1});
+
+  // Tableau
+  const ty=232;
+  rect(L,ty,R-L,26,C.lblue);
+  txt(L+8,ty+17,'Désignation',9,{bold:1,color:C.blue});
+  txt(350,ty+17,'Quantité',9,{bold:1,color:C.blue,align:'right'});
+  txt(450,ty+17,'Prix unitaire',9,{bold:1,color:C.blue,align:'right'});
+  txt(R-8,ty+17,'Montant',9,{bold:1,color:C.blue,align:'right'});
+  let ry=ty+26;
+  txt(L+8,ry+17,"Consommation d'eau",10,{bold:1});
+  txt(L+8,ry+31,'Ancien index : '+nf(v.ancien)+'   Nouvel index : '+nf(v.nouveau),8,{color:C.gray});
+  txt(350,ry+22,nf(v.conso)+' m³',10,{align:'right'});
+  txt(450,ry+22,nf(v.prix)+' '+dev,10,{align:'right'});
+  txt(R-8,ry+22,nf(v.montant)+' '+dev,10,{align:'right'});
+  ry+=40;line(L,ry,R,ry,C.line);
+  txt(L+8,ry+19,'Frais fixes mensuels',10,{bold:1});
+  txt(350,ry+19,'1',10,{align:'right'});
+  txt(450,ry+19,nf(v.fixe)+' '+dev,10,{align:'right'});
+  txt(R-8,ry+19,nf(v.fixe)+' '+dev,10,{align:'right'});
+  ry+=30;line(L,ry,R,ry,C.line);
+
+  // Totaux
+  let ty2=ry+30;
+  const bx=330;
+  txt(bx,ty2,'Total à payer',11,{bold:1});
+  txt(R-8,ty2,nf(v.total)+' '+dev,11,{bold:1,align:'right'});
+  ty2+=22;
+  txt(bx,ty2,'Montant payé'+(v.datePaiement?' ('+v.datePaiement+')':''),10);
+  txt(R-8,ty2,nf(v.paye)+' '+dev,10,{align:'right'});
+  ty2+=12;
+  rect(bx-8,ty2,R-bx+8,32,C.blue);
+  txt(bx,ty2+21,'Reste à payer',12,{bold:1,color:C.white});
+  txt(R-8,ty2+21,nf(Math.max(v.reste,0))+' '+dev,13,{bold:1,color:C.white,align:'right'});
+
+  // Cachet de statut
+  const sc=v.statut==='Soldé'?C.ok:(v.statut==='Partiel'?C.warn:C.bad);
+  const st=v.statut.toUpperCase(),sw=textWidth(st,18,true)+28;
+  box(L,ry+22,sw,36,sc,2);
+  txt(L+14,ry+46,st,18,{bold:1,color:sc});
+
+  // Pied de page
+  line(L,770,R,770,C.line);
+  if(v.pied)txt(297.5,788,fit(v.pied,9,false,500),9,{align:'center',color:C.gray});
+  txt(297.5,808,"Facture générée avec l'application Suivi Eau",8,{align:'center',color:C.gray});
+
+  // Assemblage du fichier
+  const content=ops.join('\n');
+  const objs=[null,
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>'];
+  let out='%PDF-1.4\n%\xE2\xE3\xCF\xD3\n';const off=[];
+  for(let i=1;i<=6;i++){off[i]=out.length;out+=`${i} 0 obj\n${objs[i]}\nendobj\n`}
+  const xr=out.length;
+  out+='xref\n0 7\n0000000000 65535 f \n'+off.slice(1).map(o=>String(o).padStart(10,'0')+' 00000 n \n').join('')
+     +`trailer\n<< /Size 7 /Root 1 0 R >>\nstartxref\n${xr}\n%%EOF`;
+  return out;
+}
+function pdfBytes(str){const u=new Uint8Array(str.length);for(let i=0;i<str.length;i++)u[i]=str.charCodeAt(i)&255;return u}
+/* ---------- Synchronisation : modèle et fusion (fonctions pures, testées) ---------- */
+/* Répartition des données (pour que le releveur n'accède qu'aux index) :
+   eau_roles     : e-mails de l'administrateur et des releveurs (lisible par les deux)
+   eau_abonnes   : liste des abonnés (lisible par les deux, modifiable par l'administrateur)
+   eau_releves   : index relevés (le releveur peut en CRÉER, jamais en modifier)
+   eau_factures  : prix, frais fixes et n° de facture de chaque relevé (administrateur seul)
+   eau_paiements : encaissements (administrateur seul)
+   eau_params    : tarifs et en-tête des factures (administrateur seul) */
+const COLS={abonnes:'eau_abonnes',releves:'eau_releves',factures:'eau_factures',paiements:'eau_paiements',params:'eau_params',roles:'eau_roles'};
+const FIELDS={
+  abonnes:['nom','tel','adresse','compteur','indexInit','upd'],
+  releves:['abId','mois','annee','ancien','nouveau','by','upd'],
+  factures:['prix','fixe','num','upd'],
+  paiements:['relId','montant','date','by','x','xby','upd'],
+  params:['prix','fixe','devise','annee','structure','contact','pied','seq','upd'],
+  roles:['adminEmail','readers','upd']
+};
+const pick=(o,fs)=>{const r={};fs.forEach(f=>{if(o[f]!==undefined)r[f]=o[f]});return r};
+const hasTarif=r=>r.prix!==undefined&&r.prix!==null;
+function fsVal(v){
+  if(v===null||v===undefined)return {nullValue:null};
+  if(typeof v==='boolean')return {booleanValue:v};
+  if(typeof v==='number')return Number.isInteger(v)?{integerValue:String(v)}:{doubleValue:v};
+  if(Array.isArray(v))return {arrayValue:{values:v.map(fsVal)}};
+  return {stringValue:String(v)};
+}
+function fsDec(v){
+  if('stringValue' in v)return v.stringValue;
+  if('integerValue' in v)return Number(v.integerValue);
+  if('doubleValue' in v)return Number(v.doubleValue);
+  if('booleanValue' in v)return v.booleanValue;
+  if('timestampValue' in v)return v.timestampValue;
+  if('arrayValue' in v)return (v.arrayValue.values||[]).map(fsDec);
+  return null;
+}
+function decodeDoc(doc){
+  const o={id:String(doc.name).split('/').pop()};
+  Object.keys(doc.fields||{}).forEach(k=>{o[k]=fsDec(doc.fields[k])});
+  return o;
+}
+/* Horodatage serveur normalisé (9 décimales) pour comparer des chaînes sans erreur */
+function tsKey(s){
+  if(!s)return '';
+  const m=String(s).match(/^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d)(?:\.(\d+))?Z$/);
+  return m?m[1]+'.'+(m[2]||'').padEnd(9,'0'):String(s);
+}
+/* Fusionne un document distant dans la base locale (le plus récent gagne ; les paiements s'additionnent) */
+function applyRemote(d,key,doc){
+  if(key==='params'){
+    const L=d.params;
+    if((doc.upd||0)>(L.upd||0))FIELDS.params.forEach(f=>{if(doc[f]!==undefined&&doc[f]!==null)L[f]=doc[f]});
+    L.seq=Math.max(+L.seq||0,+doc.seq||0);
+    return true;
+  }
+  if(key==='roles'){
+    const L=d.roles;
+    if((doc.upd||0)>(L.upd||0)){L.adminEmail=doc.adminEmail||'';L.readers=Array.isArray(doc.readers)?doc.readers:[];L.upd=doc.upd||0}
+    else if(!L.adminEmail&&doc.adminEmail)L.adminEmail=doc.adminEmail;
+    return true;
+  }
+  if(key==='factures'){            /* tarif figé d'un relevé : porté par le relevé local */
+    const r=d.releves.find(x=>x.id===doc.id);
+    if(!r){(d.pf=d.pf||{})[doc.id]=pick(doc,FIELDS.factures);return true}
+    if(!hasTarif(r)||(doc.upd||0)>(r.fupd||0)){r.prix=doc.prix;r.fixe=doc.fixe;r.num=doc.num;r.fupd=doc.upd||0}
+    return true;
+  }
+  const arr=d[key],i=arr.findIndex(x=>x.id===doc.id);
+  if(doc.del){
+    if(i>=0&&(doc.upd||0)>=(arr[i].upd||0)){arr.splice(i,1);return true}
+    return false;
+  }
+  if(i<0){
+    const n={id:doc.id,...pick(doc,FIELDS[key])};
+    if(key==='releves'&&d.pf&&d.pf[doc.id]){const f=d.pf[doc.id];n.prix=f.prix;n.fixe=f.fixe;n.num=f.num;n.fupd=f.upd||0;delete d.pf[doc.id]}
+    arr.push(n);return true;
+  }
+  const L=arr[i];
+  if(key==='paiements'){            /* un paiement annulé reste annulé */
+    L.x=!!(L.x||doc.x);
+    if(doc.xby&&!L.xby)L.xby=doc.xby;
+    L.upd=Math.max(L.upd||0,doc.upd||0);
+    return true;
+  }
+  if((doc.upd||0)>(L.upd||0)){Object.assign(L,pick(doc,FIELDS[key]));return true}
+  return false;
+}
+/* Écriture Firestore (REST) d'un enregistrement local ; srv = heure du serveur */
+function buildWrite(d,pid,key,id,e){
+  const name='projects/'+pid+'/databases/(default)/documents/'+COLS[key]+'/'+id;
+  let f={};
+  if(e.del){f={del:true,upd:e.t}}
+  else if(key==='params'||key==='roles'){
+    FIELDS[key].forEach(k=>{let v=d[key][k];if(v===undefined)v=null;f[k]=v});
+  } else if(key==='factures'){
+    const r=d.releves.find(x=>x.id===id);
+    if(!r||!hasTarif(r))return null;
+    f={prix:r.prix,fixe:r.fixe,num:r.num===undefined?null:r.num,upd:r.fupd||r.upd||0};
+  } else {
+    const src=d[key].find(x=>x.id===id);
+    if(!src)return null;
+    FIELDS[key].forEach(k=>{let v=src[k];if(v===undefined)v=null;f[k]=v});
+  }
+  const fields={};Object.keys(f).forEach(k=>{fields[k]=fsVal(f[k])});
+  return {update:{name,fields},updateMask:{fieldPaths:Object.keys(f)},
+          updateTransforms:[{fieldPath:'srv',setToServerValue:'REQUEST_TIME'}]};
+}
+/*END-PURE*/
+
+/* ===================== ETAT / STOCKAGE ===================== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=n=>(Math.round((+n||0)*100)/100).toLocaleString('fr-FR');
+const fdate=d=>d?d.split('-').reverse().join('/'):'';
+const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.params&&Array.isArray(d.releves))return d}catch(e){}return defaults()}
+
+/* état de la synchronisation (stocké à part : n'est jamais écrasé par une restauration) */
+const SK='suiviEau.sync';
+let S=(()=>{try{return JSON.parse(localStorage.getItem(SK))||{}}catch(e){return {}}})();
+if(!S.outbox)S.outbox={};if(!S.last)S.last={};
+function saveSync(){try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}}
+const syncOn=()=>!!(S.cfg&&S.cfg.apiKey&&S.cfg.projectId&&S.refresh);
+const role=()=>syncOn()?(S.role||'none'):'admin';
+const isAdmin=()=>role()==='admin';
+const isReleveur=()=>role()==='releveur';
+const canPay=()=>isAdmin();
+const myEmail=()=>syncOn()?String(S.email||'').toLowerCase():'';
+const pending=()=>Object.keys(S.outbox||{}).length;
+function queue(key,id,del){
+  if(!syncOn())return;
+  const t=Date.now();S.outbox[key+'/'+id]={t,del:!!del};
+  if(key==='releves'&&!del&&isAdmin())S.outbox['factures/'+id]={t,del:false};   /* tarif figé du relevé (administrateur seul) */
+  saveSync();
+}
+
+function persist(){try{hydrate(db);localStorage.setItem(KEY,JSON.stringify(db));return true}catch(e){toast('⚠ Stockage indisponible');return false}}
+function save(){const ok=persist();if(ok){scheduleSync();renderPill()}return ok}
+
+let db=migrate(load()), editId=null, autoAncien=true, lastId=null, editAb=null, payRel=null;
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2600)}
+const abByName=n=>db.abonnes.find(a=>norm(a.nom)===norm(n));
+const canShareFiles=()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.pdf',{type:'application/pdf'})]}))}catch(e){return false}};
+function denied(){toast('Action réservée à l\'administrateur')}
+
+/* ===================== NAVIGATION ===================== */
+function go(t){
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='s-'+t));
+  const nt=t==='paiement'?'releves':t;
+  document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===nt));
+  if(t==='releves')renderList(); if(t==='abonnes')renderAbonnes(); if(t==='recap')renderRecap();
+  if(t==='paiement')renderPay(); if(t==='reglages'){renderParams();renderSync()}
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
+function curTab(){return document.querySelector('section.on').id.slice(2)}
+function refreshUI(){
+  refreshNoms();const t=curTab();
+  if(t==='releves')renderList(); if(t==='abonnes')renderAbonnes(); if(t==='recap')renderRecap();
+  if(t==='paiement')renderPay(); if(t==='saisie')showLast(); if(t==='reglages')renderParams();
+}
+function applyRole(){
+  const r=role(),adm=r==='admin',rv=r==='releveur',lock=syncOn();
+  const show=(sel,on)=>{const e=document.querySelector(sel);if(e)e.style.display=on?'':'none'};
+  show('nav button[data-t=saisie]',adm||rv);show('nav button[data-t=releves]',adm||rv);
+  show('nav button[data-t=abonnes]',adm||rv);show('nav button[data-t=recap]',adm);
+  ['#c-tarifs','#c-entete','#c-donnees'].forEach(x=>show(x,adm));
+  show('#c-reset',adm&&!lock);show('#btn-import',adm&&!lock);
+  $('#d-hint').style.display=adm&&lock?'block':'none';
+  show('#a-new',adm);show('#a-csv',adm);show('#l-statut',adm);
+  $('#f-ancien').readOnly=rv;
+  if(!adm)closeAbForm();
+  const t=curTab();
+  if(r==='none'){if(t!=='reglages')go('reglages')}
+  else if(!adm&&(t==='recap'||t==='paiement'))go('releves');
+  if(!editId)resetFormLabels();
+}
+function resetFormLabels(){
+  const rv=isReleveur();
+  $('#titreForm').textContent=rv?'Nouveau relevé d\'index':'Nouveau relevé';
+  $('#btn-save').textContent=rv?'Enregistrer le relevé':'Enregistrer';
+  $('#f-paybox').style.display=rv?'none':'block';
+}
+
+/* ===================== FACTURE PDF ===================== */
+function factureData(r){
+  if(!r.num){r.num=numFact(r.annee,++db.params.seq);db.params.upd=Date.now();queue('params','main');queue('releves',r.id);r.upd=Date.now();save()}
+  const c=calc(r),ab=db.abonnes.find(a=>a.id===r.abId)||{},p=db.params;
+  return {structure:p.structure,contact:p.contact,pied:p.pied,devise:p.devise,num:r.num,date:fdate(todayStr()),
+    periode:MOIS[r.mois]+' '+r.annee,nom:r.nom,adresse:ab.adresse||'',tel:ab.tel||'',compteur:ab.compteur||'',
+    ancien:r.ancien,nouveau:r.nouveau,conso:c.conso,prix:r.prix,montant:c.montant,fixe:r.fixe,total:c.total,
+    paye:c.paye,datePaiement:fdate(r.date),reste:c.reste,statut:c.statut};
+}
+function facture(id){
+  const r=db.releves.find(x=>x.id===id);if(!r)return null;
+  const v=factureData(r);
+  const name=('Facture_'+v.num+'_'+r.nom).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9_-]+/g,'_').replace(/_+$/,'')+'.pdf';
+  return {blob:new Blob([pdfBytes(pdfInvoice(v))],{type:'application/pdf'}),name,num:v.num};
+}
+function downloadFacture(id){
+  const f=facture(id);if(!f)return;
+  download(f.name,f.blob);toast('Facture '+f.num+' générée ✔');
+}
+async function shareFacture(id){
+  const f=facture(id);if(!f)return;
+  const file=new File([f.blob],f.name,{type:'application/pdf'});
+  try{
+    if(canShareFiles())await navigator.share({files:[file],title:'Facture '+f.num});
+    else download(f.name,f.blob);
+  }catch(e){if(e&&e.name!=='AbortError')download(f.name,f.blob)}
+}
+
+/* ===================== ENCAISSEMENTS ===================== */
+function addPaiement(relId,montant,date){
+  const p={id:uid(),relId,montant:+montant,date:date||todayStr(),by:myEmail(),x:false,xby:null,upd:Date.now()};
+  db.paiements.push(p);queue('paiements',p.id);return p;
+}
+function cancelPaiement(id){
+  const p=db.paiements.find(x=>x.id===id);if(!p||p.x)return;
+  p.x=true;p.xby=myEmail();p.upd=Date.now();queue('paiements',id);save();
+}
+function openPay(id){
+  if(!isAdmin()){denied();return}
+  payRel=id;go('paiement');
+  const r=db.releves.find(x=>x.id===id);if(!r)return;
+  const c=calc(r);$('#pm-montant').value=c.reste>0?c.reste:'';$('#pm-date').value=todayStr();
+}
+function renderPay(){
+  const r=db.releves.find(x=>x.id===payRel);
+  if(!r){go('releves');return}
+  const c=calc(r),dev=esc(db.params.devise),can=canPay();
+  $('#pm-info').innerHTML=`<div class="calc"><span>Abonné</span><b>${esc(r.nom)}</b><span>Période</span><b>${MOIS[r.mois]} ${r.annee}</b>
+    <span>Consommation</span><b>${fmt(c.conso)} m³</b><span class="t">Total à payer</span><b class="t">${fmt(c.total)} ${dev}</b>
+    <span>Déjà payé</span><b>${fmt(c.paye)} ${dev}</b><span>Reste à payer</span><b>${fmt(Math.max(c.reste,0))} ${dev}</b>
+    <span>Statut</span><b><span class="badge ${c.statut}">${c.statut}</span></b></div>`;
+  $('#pm-form').style.display=can&&c.reste>0?'block':'none';
+  const ps=db.paiements.filter(p=>p.relId===r.id).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.upd||0)-(a.upd||0));
+  $('#pm-list').innerHTML=ps.length?ps.map(p=>`<div class="pay ${p.x?'x':''}">
+    <span>${fdate(p.date)} · <b>${fmt(p.montant)} ${dev}</b></span>
+    <span>${p.x?'<span class="badge Impayé">Annulé</span>':(can?`<button class="sm dan" data-cancel="${p.id}">Annuler</button>`:'')}</span>
+    <span class="sub" style="grid-column:1/-1">${p.by?'Encaissé par '+esc(p.by):''}${p.x&&p.xby?' · annulé par '+esc(p.xby):''}</span></div>`).join('')
+    :'<div class="empty" style="padding:14px">Aucun encaissement enregistré.</div>';
+  $('#pm-edit').style.display=isAdmin()?'block':'none';
+  $('#pm-share').style.display=canShareFiles()?'block':'none';
+}
+$('#pm-add').onclick=()=>{
+  if(!canPay()){denied();return}
+  const r=db.releves.find(x=>x.id===payRel);if(!r)return;
+  const m=+$('#pm-montant').value,d=$('#pm-date').value||todayStr(),c=calc(r);
+  if(!(m>0)){toast('Saisissez un montant supérieur à 0');return}
+  if(m>c.reste+0.0001&&!confirm('Le montant dépasse le reste à payer ('+fmt(c.reste)+'). Continuer ?'))return;
+  addPaiement(r.id,m,d);
+  if(save()){toast('Encaissement enregistré ✔');renderPay();const c2=calc(r);$('#pm-montant').value=c2.reste>0?c2.reste:''}
+};
+$('#pm-list').addEventListener('click',e=>{
+  const b=e.target.closest('button[data-cancel]');if(!b)return;
+  if(!canPay()){denied();return}
+  if(confirm('Annuler cet encaissement ?')){cancelPaiement(b.dataset.cancel);toast('Encaissement annulé');renderPay()}
+});
+$('#pm-pdf').onclick=()=>payRel&&downloadFacture(payRel);
+$('#pm-share').onclick=()=>payRel&&shareFacture(payRel);
+$('#pm-edit').onclick=()=>{if(!isAdmin()){denied();return}payRel&&editRecord(payRel)};
+$('#pm-back').onclick=()=>go('releves');
+
+/* ===================== SAISIE ===================== */
+function fillSelects(){
+  const opts=MOIS.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
+  $('#f-mois').innerHTML=opts;
+  $('#l-mois').innerHTML='<option value="">Tous les mois</option>'+opts;
+}
+function refreshNoms(){
+  const set=db.abonnes.map(a=>a.nom.trim()).sort((a,b)=>a.localeCompare(b,'fr'));
+  $('#noms').innerHTML=set.map(n=>`<option value="${esc(n)}">`).join('');
+}
+function showActions(on){
+  $('#btn-cancel').style.display=on?'block':'none';$('#btn-del').style.display=on?'block':'none';
+  $('#btn-pdf').style.display=on?'block':'none';$('#btn-share').style.display=on&&canShareFiles()?'block':'none';
+  $('#btn-pay').style.display=on?'block':'none';$('#f-paybox').style.display=on||isReleveur()?'none':'block';
+}
+function resetForm(){
+  editId=null; autoAncien=true;
+  resetFormLabels();
+  $('#f-nom').value=''; $('#f-mois').value=new Date().getMonth(); $('#f-annee').value=db.params.annee;
+  $('#f-ancien').value=''; $('#f-nouveau').value=''; $('#f-paye').value=''; $('#f-date').value='';
+  showActions(false); $('#f-hint').textContent='';
+  updatePreview();
+}
+function formRecord(){
+  const g=id=>$(id).value;
+  return {nom:g('#f-nom').trim(),mois:+g('#f-mois'),annee:+g('#f-annee')||db.params.annee,
+    ancien:g('#f-ancien')===''?NaN:+g('#f-ancien'),nouveau:g('#f-nouveau')===''?NaN:+g('#f-nouveau'),
+    paye:g('#f-paye')===''?0:+g('#f-paye'),date:g('#f-date'),
+    prix:db.params.prix,fixe:db.params.fixe};
+}
+function validate(r){
+  if(!r.nom)return ['bad','Choisissez ou saisissez un abonné.'];
+  if(isNaN(r.ancien)||isNaN(r.nouveau))return ['warn','Saisissez l\'ancien et le nouvel index.'];
+  if(r.nouveau<r.ancien)return ['bad','Le nouvel index est inférieur à l\'ancien : vérifiez la saisie.'];
+  if(r.ancien<0||r.paye<0)return ['bad','Les valeurs ne peuvent pas être négatives.'];
+  return ['ok','✔ Prêt à enregistrer.'];
+}
+function updatePreview(){
+  const r=formRecord();
+  if(isReleveur()){
+    const [k,m]=validate(r),ok=!isNaN(r.ancien)&&!isNaN(r.nouveau)&&r.nouveau>=r.ancien;
+    $('#f-calc').innerHTML=ok?`<span>Consommation</span><b>${fmt(r.nouveau-r.ancien)} m³</b>`
+      :'<span style="grid-column:1/-1;color:var(--muted)">La consommation s\'affichera ici.</span>';
+    const mm=$('#f-msg');mm.className='msg '+k;mm.textContent=m;return;
+  }
+  if(editId){const old=db.releves.find(x=>x.id===editId);if(old){r.prix=old.prix;r.fixe=old.fixe;r.paye=old.paye}}
+  const dev=esc(db.params.devise);
+  const [k,m]=validate(r);
+  if(!isNaN(r.ancien)&&!isNaN(r.nouveau)&&r.nouveau>=r.ancien){
+    const c=calc(r);
+    $('#f-calc').innerHTML=`<span>Consommation</span><b>${fmt(c.conso)} m³</b>
+      <span>Montant consommation</span><b>${fmt(c.montant)} ${dev}</b>
+      <span>Frais fixes</span><b>${fmt(r.fixe)} ${dev}</b>
+      <span class="t">Total à payer</span><b class="t">${fmt(c.total)} ${dev}</b>
+      <span>Reste à payer</span><b>${fmt(c.reste)} ${dev}</b>
+      <span>Statut</span><b><span class="badge ${c.statut}">${c.statut}</span></b>`;
+  } else $('#f-calc').innerHTML='<span style="grid-column:1/-1;color:var(--muted)">Les montants s\'afficheront ici.</span>';
+  const mm=$('#f-msg');mm.className='msg '+k;mm.textContent=m;
+}
+function suggestAncien(){
+  const nom=$('#f-nom').value,ab=abByName(nom),rv=isReleveur();
+  const li=dernierIndex(db.releves.filter(r=>r.id!==editId),nom);
+  let val=null,hint='';
+  if(li!==null){val=li;hint='Dernier nouvel index connu : '+fmt(li)+' m³'}
+  else if(ab&&ab.indexInit!==''&&ab.indexInit!=null&&!isNaN(+ab.indexInit)){val=+ab.indexInit;hint='Index initial du compteur : '+fmt(val)+' m³'}
+  else if(nom.trim()){
+    if(rv)hint=ab?'Index initial non défini pour cet abonné : demandez à l\'administrateur de le renseigner.':'Abonné introuvable : choisissez-le dans la liste.';
+    else hint=ab?'Aucun relevé précédent pour cet abonné.':'Nouvel abonné : il sera ajouté à la liste des abonnés.';
+  }
+  $('#f-hint').textContent=hint;
+  if(rv){$('#f-ancien').value=val===null?'':val;return}      /* ancien index verrouillé pour le releveur */
+  if(!editId&&autoAncien&&val!==null)$('#f-ancien').value=val;
+}
+$('#f-nom').addEventListener('input',()=>{suggestAncien();updatePreview()});
+$('#f-nom').addEventListener('change',()=>{suggestAncien();updatePreview()});
+$('#f-ancien').addEventListener('input',()=>{autoAncien=false;updatePreview()});
+['f-mois','f-annee','f-nouveau','f-paye','f-date'].forEach(id=>$('#'+id).addEventListener('input',updatePreview));
+$('#f-paye').addEventListener('input',()=>{if($('#f-paye').value&&!$('#f-date').value)$('#f-date').value=todayStr()});
+
+function showLast(){
+  const r=db.releves.find(x=>x.id===lastId),rv=isReleveur();
+  $('#last').style.display=r?'block':'none';
+  $('#last-pdf').style.display=rv?'none':'';
+  if(!r)return;
+  if(rv){
+    $('#last-txt').innerHTML=`<b>${esc(r.nom)}</b> · ${MOIS[r.mois]} ${r.annee}<br><span style="color:var(--muted)">Ancien ${fmt(r.ancien)} → nouveau ${fmt(r.nouveau)} · ${fmt(r.nouveau-r.ancien)} m³</span>`;
+    $('#last-share').style.display='none';return;
+  }
+  const c=calc(r);$('#last-txt').innerHTML=`<b>${esc(r.nom)}</b> · ${MOIS[r.mois]} ${r.annee}<br><span class="s" style="color:var(--muted)">${fmt(c.total)} ${esc(db.params.devise)} · <span class="badge ${c.statut}">${c.statut}</span></span>`;
+  $('#last-share').style.display=canShareFiles()?'inline-block':'none';
+}
+/* Releveur : il ne peut que CRÉER un relevé (nouvel index) ; l'ancien index est imposé par l'application */
+function saveReading(){
+  const r=formRecord(),ab=abByName(r.nom);
+  if(!ab){toast('Choisissez un abonné dans la liste');return}
+  const li=dernierIndex(db.releves,ab.nom);
+  const base=li!==null?li:(ab.indexInit!==''&&ab.indexInit!=null&&!isNaN(+ab.indexInit)?+ab.indexInit:null);
+  if(base===null){toast('Index initial non défini pour cet abonné : contactez l\'administrateur');return}
+  r.ancien=base;
+  const [k,m]=validate(r);if(k!=='ok'){toast(m);return}
+  const per=r.annee*12+r.mois;
+  if(db.releves.some(x=>x.abId===ab.id&&x.annee*12+x.mois===per)){toast('Un relevé existe déjà pour cet abonné ce mois-ci');return}
+  if(db.releves.some(x=>x.abId===ab.id&&x.annee*12+x.mois>per)){toast('Un relevé plus récent existe déjà pour cet abonné');return}
+  const id='rl_'+ab.id+'_'+r.annee+'_'+r.mois;
+  db.releves.push({id,abId:ab.id,nom:ab.nom,mois:r.mois,annee:r.annee,ancien:r.ancien,nouveau:r.nouveau,by:myEmail(),upd:Date.now()});
+  queue('releves',id);
+  if(save()){toast('Relevé enregistré ✔');lastId=id;resetForm();showLast()}
+}
+$('#btn-save').onclick=()=>{
+  if(isReleveur()){saveReading();return}
+  if(!isAdmin()){denied();return}
+  const r=formRecord(),[k,m]=validate(r);
+  if(k!=='ok'){toast(m);return}
+  const payAmt=r.paye,payDate=r.date;delete r.paye;delete r.date;
+  let ab=abByName(r.nom);
+  const dup=db.releves.some(x=>x.id!==editId&&ab&&x.abId===ab.id&&x.mois===r.mois&&x.annee===r.annee);
+  if(dup&&!confirm('Un relevé existe déjà pour '+r.nom+' en '+MOIS[r.mois]+' '+r.annee+'.\nL\'enregistrer quand même ?'))return;
+  const now=Date.now();
+  if(!ab){ab={id:uid(),nom:r.nom,tel:'',adresse:'',compteur:'',indexInit:'',upd:now};db.abonnes.push(ab);queue('abonnes',ab.id)}
+  r.abId=ab.id;r.nom=ab.nom;
+  let id=editId;
+  if(editId){
+    const i=db.releves.findIndex(x=>x.id===editId);
+    if(i>=0){const o=db.releves[i];db.releves[i]={...o,...r,prix:o.prix,fixe:o.fixe,id:editId,num:o.num,upd:now};queue('releves',editId)}
+  } else {
+    id=uid();r.num=numFact(r.annee,++db.params.seq);db.params.upd=now;queue('params','main');
+    db.releves.push({...r,id,by:myEmail(),upd:now,fupd:now});queue('releves',id);
+    if(payAmt>0)addPaiement(id,payAmt,payDate);
+  }
+  if(save()){
+    toast(editId?'Relevé modifié ✔':'Relevé enregistré ✔');refreshNoms();
+    const was=editId;resetForm();
+    if(was)go('releves');else{lastId=id;showLast()}
+  }
+};
+$('#btn-cancel').onclick=()=>{resetForm();go('releves')};
+$('#btn-del').onclick=()=>{
+  if(!isAdmin()){denied();return}
+  if(!editId||!confirm('Supprimer définitivement ce relevé ?'))return;
+  db.releves=db.releves.filter(x=>x.id!==editId);queue('releves',editId,true);
+  if(lastId===editId)lastId=null;
+  save();resetForm();showLast();toast('Relevé supprimé');go('releves');
+};
+$('#btn-pdf').onclick=()=>editId&&downloadFacture(editId);
+$('#btn-share').onclick=()=>editId&&shareFacture(editId);
+$('#btn-pay').onclick=()=>editId&&openPay(editId);
+$('#last-pdf').onclick=()=>lastId&&downloadFacture(lastId);
+$('#last-share').onclick=()=>lastId&&shareFacture(lastId);
+function editRecord(id){
+  const r=db.releves.find(x=>x.id===id);if(!r)return;
+  editId=id;autoAncien=false;
+  $('#titreForm').textContent='Modifier le relevé';
+  $('#f-nom').value=r.nom;$('#f-mois').value=r.mois;$('#f-annee').value=r.annee;
+  $('#f-ancien').value=r.ancien;$('#f-nouveau').value=r.nouveau;$('#f-paye').value='';$('#f-date').value='';
+  $('#btn-save').textContent='Mettre à jour';
+  showActions(true);suggestAncien();updatePreview();go('saisie');
+}
+function newFor(abId){
+  const a=db.abonnes.find(x=>x.id===abId);if(!a)return;
+  resetForm();$('#f-nom').value=a.nom;suggestAncien();updatePreview();go('saisie');
+  setTimeout(()=>$('#f-nouveau').focus(),50);
+}
+
+/* ===================== RELEVES ===================== */
+function renderList(){
+  const q=$('#l-q').value.trim().toLowerCase(),m=$('#l-mois').value,st=$('#l-statut').value,dev=esc(db.params.devise),rv=isReleveur();
+  const list=db.releves.filter(r=>(!q||r.nom.toLowerCase().includes(q))&&(m===''||r.mois===+m)&&(rv||!st||calc(r).statut===st))
+    .sort((a,b)=>(b.annee*12+b.mois)-(a.annee*12+a.mois)||a.nom.localeCompare(b.nom,'fr'));
+  if(rv){   /* releveur : index et consommation seulement, aucun montant */
+    $('#l-tot').innerHTML=`<div>Relevés<b>${list.length}</b></div><div>m³ au total<b>${fmt(list.reduce((s,r)=>s+(r.nouveau-r.ancien),0))}</b></div><div>${MOIS[new Date().getMonth()]}<b>${db.releves.filter(r=>r.annee===new Date().getFullYear()&&r.mois===new Date().getMonth()).length}/${db.abonnes.length}</b></div>`;
+    $('#l-list').innerHTML=list.length?list.map(r=>`<div class="item" style="cursor:default">
+      <span class="n">${esc(r.nom)}</span><span class="r">${fmt(r.nouveau-r.ancien)} m³</span>
+      <span class="s">${MOIS[r.mois]} ${r.annee}</span><span class="s r" style="font-weight:400">${fmt(r.ancien)} → ${fmt(r.nouveau)}</span></div>`).join('')
+      :'<div class="empty">Aucun relevé.<br>Synchronisez pour récupérer les relevés précédents.</div>';
+    return;
+  }
+  let T=0,P=0,R=0;
+  list.forEach(r=>{const c=calc(r);T+=c.total;P+=c.paye;R+=c.reste});
+  $('#l-tot').innerHTML=`<div>Total à payer<b>${fmt(T)}</b></div><div>Total payé<b>${fmt(P)}</b></div><div>Reste<b>${fmt(R)}</b></div>`;
+  $('#l-list').innerHTML=list.length?list.map(r=>{const c=calc(r);return `<div class="item" data-id="${r.id}">
+    <span class="n">${esc(r.nom)}</span><span class="r">${fmt(c.total)} ${dev}</span>
+    <span class="s">${MOIS[r.mois]} ${r.annee} · ${fmt(c.conso)} m³${r.by&&r.by!==myEmail()?' · relevé par '+esc(r.by):''}</span><span class="r"><span class="badge ${c.statut}">${c.statut}</span></span>
+    ${c.reste>0?`<span class="s">Reste à payer : ${fmt(c.reste)} ${dev}</span>`:''}
+    <div class="acts">${c.reste>0?`<button class="sm" data-pay="${r.id}">💰 Encaisser</button>`:''}<button class="sm sec" data-pdf="${r.id}">📄 Facture PDF</button></div></div>`}).join('')
+    :'<div class="empty">Aucun relevé.<br>Ajoutez-en depuis l\'onglet Saisie.</div>';
+}
+$('#l-list').addEventListener('click',e=>{
+  const bp=e.target.closest('button[data-pay]');if(bp){openPay(bp.dataset.pay);return}
+  const b=e.target.closest('button[data-pdf]');
+  if(b){downloadFacture(b.dataset.pdf);return}
+  const it=e.target.closest('.item');if(!it)return;
+  if(isAdmin())editRecord(it.dataset.id);
+});
+['l-q','l-mois','l-statut'].forEach(id=>$('#'+id).addEventListener('input',renderList));
+
+/* ===================== ABONNES ===================== */
+function statsAb(a){
+  const rs=db.releves.filter(r=>r.abId===a.id);
+  return {nb:rs.length,reste:rs.reduce((s,r)=>s+calc(r).reste,0)};
+}
+function renderAbonnes(){
+  const q=norm($('#a-q').value),dev=esc(db.params.devise),adm=isAdmin();
+  const list=db.abonnes.filter(a=>!q||norm(a.nom).includes(q)||norm(a.compteur).includes(q)||norm(a.tel).includes(q))
+    .sort((a,b)=>a.nom.localeCompare(b.nom,'fr'));
+  if(!adm){   /* releveur : consultation seule, sans montants */
+    const Y=new Date().getFullYear(),M=new Date().getMonth(),doneSet=new Set(db.releves.filter(r=>r.annee===Y&&r.mois===M).map(r=>r.abId));
+    $('#a-tot').innerHTML=`<div>Abonnés<b>${db.abonnes.length}</b></div><div>Relevés<b>${db.releves.length}</b></div><div>${MOIS[M]}<b>${doneSet.size}/${db.abonnes.length}</b></div>`;
+    $('#a-list').innerHTML=list.length?list.map(a=>{
+      const li=dernierIndex(db.releves,a.nom),nb=db.releves.filter(r=>r.abId===a.id).length;
+      const info=[a.compteur?'Compteur '+esc(a.compteur):'',a.adresse?esc(a.adresse):''].filter(Boolean).join(' · ');
+      return `<div class="item" data-ab="${a.id}" style="cursor:default"><span class="n">${esc(a.nom)}</span><span class="r">${li!==null?'Index '+fmt(li):''}</span>
+      <span class="s">${info||'—'}</span><span class="s r" style="font-weight:400">${doneSet.has(a.id)?'<span class="badge Soldé">✔ relevé ce mois</span>':'<span class="badge Partiel">à relever</span>'}</span>
+      <div class="acts"><button class="sm" data-act="new">＋ Relevé</button><button class="sm sec" data-act="list">Relevés (${nb})</button></div></div>`}).join('')
+      :'<div class="empty">Aucun abonné.<br>Synchronisez pour récupérer la liste.</div>';
+    return;
+  }
+  const totR=db.abonnes.reduce((s,a)=>s+Math.max(statsAb(a).reste,0),0);
+  $('#a-tot').innerHTML=`<div>Abonnés<b>${db.abonnes.length}</b></div><div>Relevés<b>${db.releves.length}</b></div><div>Reste dû<b>${fmt(totR)}</b></div>`;
+  $('#a-list').innerHTML=list.length?list.map(a=>{const s=statsAb(a);
+    const info=[a.compteur?'Compteur '+esc(a.compteur):'',a.tel?esc(a.tel):'',a.adresse?esc(a.adresse):''].filter(Boolean).join(' · ');
+    return `<div class="item" data-ab="${a.id}">
+      <span class="n">${esc(a.nom)}</span><span class="r">${s.reste>0?fmt(s.reste)+' '+dev:'<span class="badge Soldé">À jour</span>'}</span>
+      <span class="s">${info||'Aucune information complémentaire'}</span><span class="s r" style="font-weight:400">${s.nb} relevé${s.nb>1?'s':''}</span>
+      <div class="acts"><button class="sm" data-act="new">＋ Relevé</button>${s.nb?'<button class="sm sec" data-act="pdf">📄 Dernière facture</button>':''}<button class="sm sec" data-act="list">Relevés</button></div></div>`}).join('')
+    :'<div class="empty">Aucun abonné.<br>Touchez « Nouvel abonné » pour commencer.</div>';
+}
+function openAbForm(id){
+  if(!isAdmin())return;
+  editAb=id||null;const a=db.abonnes.find(x=>x.id===id)||{};
+  $('#a-titre').textContent=id?'Modifier l\'abonné':'Nouvel abonné';
+  $('#a-nom').value=a.nom||'';$('#a-tel').value=a.tel||'';$('#a-compteur').value=a.compteur||'';
+  $('#a-adresse').value=a.adresse||'';$('#a-index').value=a.indexInit===undefined||a.indexInit===null?'':a.indexInit;
+  $('#a-del').style.display=id?'block':'none';
+  $('#a-form').style.display='block';$('#a-form').scrollIntoView({behavior:'smooth',block:'start'});
+  if(!id)$('#a-nom').focus();
+}
+function closeAbForm(){editAb=null;$('#a-form').style.display='none'}
+$('#a-new').onclick=()=>openAbForm(null);
+$('#a-cancel').onclick=closeAbForm;
+$('#a-q').addEventListener('input',renderAbonnes);
+$('#a-save').onclick=()=>{
+  if(!isAdmin()){denied();return}
+  const nom=$('#a-nom').value.trim();
+  if(!nom){toast('Le nom et prénom est obligatoire');return}
+  if(db.abonnes.some(a=>a.id!==editAb&&norm(a.nom)===norm(nom))){toast('Un abonné porte déjà ce nom');return}
+  const idx=$('#a-index').value;
+  const data={nom,tel:$('#a-tel').value.trim(),compteur:$('#a-compteur').value.trim(),adresse:$('#a-adresse').value.trim(),indexInit:idx===''?'':+idx,upd:Date.now()};
+  let id=editAb;
+  if(editAb){
+    const a=db.abonnes.find(x=>x.id===editAb);Object.assign(a,data);
+  } else {id=uid();db.abonnes.push({id,...data})}
+  queue('abonnes',id);
+  if(save()){toast(editAb?'Abonné modifié ✔':'Abonné ajouté ✔');closeAbForm();refreshNoms();renderAbonnes()}
+};
+$('#a-del').onclick=()=>{
+  if(!isAdmin()){denied();return}
+  const a=db.abonnes.find(x=>x.id===editAb);if(!a)return;
+  if(db.releves.some(r=>r.abId===a.id)){alert('Suppression impossible : cet abonné a des relevés enregistrés. Supprimez d\'abord ses relevés.');return}
+  if(!confirm('Supprimer l\'abonné « '+a.nom+' » ?'))return;
+  db.abonnes=db.abonnes.filter(x=>x.id!==a.id);queue('abonnes',a.id,true);
+  save();closeAbForm();refreshNoms();renderAbonnes();toast('Abonné supprimé');
+};
+$('#a-list').addEventListener('click',e=>{
+  const it=e.target.closest('.item');if(!it)return;
+  const b=e.target.closest('button[data-act]'),id=it.dataset.ab;
+  if(b&&b.dataset.act==='new'){newFor(id)}
+  else if(b&&b.dataset.act==='pdf'){
+    const last=db.releves.filter(r=>r.abId===id).sort((a,b)=>(b.annee*12+b.mois)-(a.annee*12+a.mois))[0];
+    if(last)downloadFacture(last.id);
+  }
+  else if(b&&b.dataset.act==='list'){
+    const a=db.abonnes.find(x=>x.id===id);
+    $('#l-q').value=a.nom;$('#l-mois').value='';$('#l-statut').value='';go('releves');
+  } else if(isAdmin())openAbForm(id);
+});
+$('#a-csv').onclick=()=>{
+  if(!db.abonnes.length){toast('Aucun abonné à exporter');return}
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"',d=db.params.devise;
+  const rows=[...db.abonnes].sort((a,b)=>a.nom.localeCompare(b.nom,'fr')).map(a=>{const s=statsAb(a);
+    return [q(a.nom),q(a.tel),q(a.adresse),q(a.compteur),a.indexInit===''?'':nf(a.indexInit),s.nb,nf(s.reste)].join(';')});
+  download('abonnes_'+todayStr()+'.csv','﻿'+[['Nom et prénom','Téléphone','Adresse','N° compteur','Index initial (m³)','Nb relevés','Reste à payer ('+d+')'].map(q).join(';'),...rows].join('\r\n'),'text/csv;charset=utf-8');
+};
+
+/* ===================== RECAP ===================== */
+function renderRecap(){
+  if(!isAdmin())return;
+  const ans=[...new Set([db.params.annee,...db.releves.map(r=>r.annee)])].sort((a,b)=>b-a);
+  const cur=+$('#r-annee').value||db.params.annee;
+  $('#r-annee').innerHTML=ans.map(a=>`<option ${a===cur?'selected':''}>${a}</option>`).join('');
+  const {rows,tot}=recap(db.releves,+$('#r-annee').value||cur);
+  const line=x=>`<td>${x.mois}</td><td>${x.nb}</td><td>${fmt(x.conso)}</td><td>${fmt(x.total)}</td><td>${fmt(x.paye)}</td><td>${fmt(x.reste)}</td><td>${x.total?Math.round(x.paye/x.total*100)+' %':''}</td>`;
+  $('#r-table').innerHTML=`<thead><tr><th>Mois</th><th>Rel.</th><th>m³</th><th>Total (${esc(db.params.devise)})</th><th>Payé</th><th>Reste</th><th>Recouv.</th></tr></thead>
+    <tbody>${rows.map(x=>`<tr>${line(x)}</tr>`).join('')}</tbody><tfoot><tr>${line(tot)}</tr></tfoot>`;
+}
+$('#r-annee').addEventListener('input',renderRecap);
+
+/* ===================== REGLAGES / DONNEES ===================== */
+function renderParams(){
+  const p=db.params;$('#p-prix').value=p.prix;$('#p-fixe').value=p.fixe;$('#p-devise').value=p.devise;$('#p-annee').value=p.annee;
+  $('#p-structure').value=p.structure||'';$('#p-contact').value=p.contact||'';$('#p-pied').value=p.pied||'';
+}
+$('#btn-params').onclick=()=>{
+  if(!isAdmin()){denied();return}
+  const prix=+$('#p-prix').value,fixe=+$('#p-fixe').value,annee=+$('#p-annee').value,devise=$('#p-devise').value.trim()||'FCFA';
+  if(isNaN(prix)||prix<0||isNaN(fixe)||fixe<0||!annee){toast('Valeurs invalides');return}
+  db.params={...db.params,prix,fixe,devise,annee,structure:$('#p-structure').value.trim(),contact:$('#p-contact').value.trim(),pied:$('#p-pied').value.trim(),upd:Date.now()};
+  queue('params','main');
+  if(save()){toast('Réglages enregistrés ✔');if(!editId){$('#f-annee').value=db.params.annee;updatePreview()}}
+};
+function download(name,content,type){
+  const b=content instanceof Blob?content:new Blob([content],{type}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();
+  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},4000);
+}
+$('#btn-csv').onclick=()=>{
+  if(!db.releves.length){toast('Aucune donnée à exporter');return}
+  const n=v=>nf(v),q=s=>'"'+String(s).replace(/"/g,'""')+'"';
+  const d=db.params.devise;
+  const head=['Nom et prénom','Mois','Année','Ancien index (m³)','Nouvel index (m³)','Consommation (m³)',`Montant consommation (${d})`,`Frais fixes (${d})`,`Montant total à payer (${d})`,`Montant payé (${d})`,`Reste à payer (${d})`,'Date de paiement','Statut','N° facture'];
+  const rows=[...db.releves].sort((a,b)=>(a.annee*12+a.mois)-(b.annee*12+b.mois)||a.nom.localeCompare(b.nom,'fr')).map(r=>{
+    const c=calc(r);
+    return [q(r.nom),MOIS[r.mois],r.annee,n(r.ancien),n(r.nouveau),n(c.conso),n(c.montant),n(r.fixe),n(c.total),n(c.paye),n(c.reste),fdate(r.date),c.statut,r.num||''].join(';');
+  });
+  download('releves_eau_'+todayStr()+'.csv','﻿'+[head.map(q).join(';'),...rows].join('\r\n'),'text/csv;charset=utf-8');
+};
+$('#btn-json').onclick=()=>{if(!isAdmin()){denied();return}download('sauvegarde_suivi_eau_'+todayStr()+'.json',JSON.stringify(db,null,1),'application/json')};
+$('#btn-import').onclick=()=>{if(!isAdmin()||syncOn()){denied();return}$('#f-import').click()};
+$('#f-import').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=()=>{try{
+    const d=JSON.parse(rd.result);
+    if(!d.params||!Array.isArray(d.releves))throw 0;
+    if(!confirm('Remplacer toutes les données actuelles par cette sauvegarde ('+d.releves.length+' relevés) ?'))return;
+    db=migrate(d);save();lastId=null;refreshNoms();resetForm();showLast();renderParams();toast('Sauvegarde restaurée ✔');
+  }catch(x){toast('Fichier de sauvegarde invalide')}};
+  rd.readAsText(f);e.target.value='';
+};
+$('#btn-reset').onclick=()=>{
+  if(!isAdmin()||syncOn()){denied();return}
+  if(!confirm('Effacer TOUS les relevés, abonnés et réglages ? Cette action est définitive.'))return;
+  if(!confirm('Dernière confirmation : tout effacer ?'))return;
+  db=migrate(defaults());save();lastId=null;refreshNoms();resetForm();showLast();renderParams();toast('Données effacées');
+};
+
+/* ===================== SYNCHRONISATION (Firebase, API REST, hors connexion) ===================== */
+const AUTH_BASE=()=>(S.cfg&&S.cfg.authBase)||'https://identitytoolkit.googleapis.com';
+const TOKEN_BASE=()=>(S.cfg&&S.cfg.tokenBase)||'https://securetoken.googleapis.com';
+const FS_BASE=()=>((S.cfg&&S.cfg.fsBase)||'https://firestore.googleapis.com')+'/v1/projects/'+S.cfg.projectId+'/databases/(default)/documents';
+let syncing=false, again=false, syncTimer=null;
+
+async function http(url,body,token,form){
+  const h={'Content-Type':form?'application/x-www-form-urlencoded':'application/json'};
+  if(token)h.Authorization='Bearer '+token;
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),25000);
+  let r;
+  try{r=await fetch(url,{method:'POST',headers:h,body:form?body:JSON.stringify(body),signal:ctl.signal})}
+  catch(e){clearTimeout(to);const er=new Error('network');er.net=true;throw er}
+  clearTimeout(to);
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok){
+    const em=(j&&j.error&&(j.error.message||j.error.status))||('HTTP '+r.status);
+    const er=new Error(em);er.status=r.status;
+    er.permission=r.status===403||!!(j&&j.error&&j.error.status==='PERMISSION_DENIED');
+    er.unauth=r.status===401;
+    throw er;
+  }
+  return j;
+}
+async function signInRaw(cfg,email,pw){
+  const base=cfg.authBase||'https://identitytoolkit.googleapis.com';
+  return http(base+'/v1/accounts:signInWithPassword?key='+encodeURIComponent(cfg.apiKey),{email,password:pw,returnSecureToken:true});
+}
+async function ensureToken(force){
+  if(!force&&S.token&&S.exp>Date.now()+60000)return S.token;
+  try{
+    const j=await http(TOKEN_BASE()+'/v1/token?key='+encodeURIComponent(S.cfg.apiKey),
+      'grant_type=refresh_token&refresh_token='+encodeURIComponent(S.refresh),null,true);
+    S.token=j.id_token;S.refresh=j.refresh_token||S.refresh;S.exp=Date.now()+(+j.expires_in||3600)*1000;saveSync();
+    return S.token;
+  }catch(e){
+    if(e.net)throw e;
+    const er=new Error('reauth');er.reauth=true;throw er;
+  }
+}
+async function fsPost(path,body){
+  const url=FS_BASE()+path;
+  try{return await http(url,body,await ensureToken())}
+  catch(e){
+    if(e.unauth){return await http(url,body,await ensureToken(true))}
+    throw e;
+  }
+}
+async function queryCol(key){
+  const last=S.last[key]||'';
+  let cur=last?new Date(Date.parse(last)-60000).toISOString():'1970-01-01T00:00:00Z',max=last,all=[];
+  for(let n=0;n<50;n++){
+    const res=await fsPost(':runQuery',{structuredQuery:{from:[{collectionId:COLS[key]}],
+      where:{fieldFilter:{field:{fieldPath:'srv'},op:'GREATER_THAN_OR_EQUAL',value:{timestampValue:cur}}},
+      orderBy:[{field:{fieldPath:'srv'},direction:'ASCENDING'}],limit:300}});
+    const docs=(res||[]).filter(r=>r.document).map(r=>decodeDoc(r.document));
+    all.push(...docs);
+    docs.forEach(x=>{if(tsKey(x.srv)>tsKey(max))max=x.srv});
+    if(docs.length<300)break;
+    const ls=docs[docs.length-1].srv;if(ls===cur)break;cur=ls;
+  }
+  return {docs:all,max};
+}
+function queueAll(){
+  const now=Date.now();
+  ['abonnes','releves','paiements'].forEach(k=>db[k].forEach(x=>{x.upd=x.upd||now;S.outbox[k+'/'+x.id]={t:now,del:false}}));
+  db.releves.forEach(r=>{if(hasTarif(r)){r.fupd=r.fupd||r.upd||now;S.outbox['factures/'+r.id]={t:now,del:false}}});
+  db.params.upd=db.params.upd||now;S.outbox['params/main']={t:now,del:false};
+  db.roles.upd=db.roles.upd||now;S.outbox['roles/main']={t:now,del:false};
+}
+/* Relevés saisis par le releveur : l'administrateur y ajoute le tarif en vigueur et le n° de facture */
+function completeReleves(){
+  const todo=db.releves.filter(r=>!hasTarif(r)||!r.num).sort((a,b)=>(a.annee*12+a.mois)-(b.annee*12+b.mois));
+  if(!todo.length)return;
+  const now=Date.now();
+  todo.forEach(r=>{
+    if(!hasTarif(r)){r.prix=db.params.prix;r.fixe=db.params.fixe}
+    if(!r.num)r.num=numFact(r.annee,++db.params.seq);
+    r.fupd=now;S.outbox['factures/'+r.id]={t:now,del:false};
+  });
+  db.params.upd=now;S.outbox['params/main']={t:now,del:false};saveSync();
+}
+const hasData=()=>db.releves.length>0||db.abonnes.length>0;
+
+async function pullAll(){
+  let raw;
+  try{raw=await queryCol('roles')}
+  catch(e){
+    if(e.permission){S.role='none';S.errKind='denied';S.err='Accès refusé : ce compte n\'est pas autorisé, ou l\'administrateur n\'a pas encore initialisé les données.';const er=new Error('denied');er.handled=true;throw er}
+    throw e;
+  }
+  const me=myEmail(),remoteHas=raw.docs.some(d=>d.id==='main')||!!S.last.roles;
+  raw.docs.forEach(d=>applyRemote(db,'roles',d));
+  let r;
+  if(!remoteHas)r='admin';                              /* première connexion de l'administrateur */
+  else{
+    const ad=String(db.roles.adminEmail||'').toLowerCase(),rs=(db.roles.readers||[]).map(x=>String(x).toLowerCase());
+    r=ad===me?'admin':(rs.includes(me)?'releveur':'none');
+  }
+  if(!S.init){
+    if(r==='releveur'){
+      if(hasData()&&!confirm('Ce téléphone va être synchronisé comme RELEVEUR.\nLes données actuellement enregistrées ici seront remplacées par celles de l\'administrateur. Continuer ?')){
+        S={outbox:{},last:{}};saveSync();const er=new Error('cancel');er.handled=true;er.cancel=true;throw er}
+      db=migrate(defaults());S.outbox={};S.last={};
+      raw.docs.forEach(d=>applyRemote(db,'roles',d));
+    }
+    if(r==='admin'){
+      if(!remoteHas){db.roles.adminEmail=me;db.roles.upd=Date.now()}
+      queueAll();
+    }
+    if(r!=='none')S.init=true;
+  }
+  S.role=r;S.last.roles=raw.max||S.last.roles;
+  if(r==='none'){S.errKind='denied';S.err='Ce compte n\'est pas autorisé pour cette application.';const er=new Error('denied');er.handled=true;throw er}
+  const keys=r==='admin'?['params','abonnes','releves','factures','paiements']:['abonnes','releves'];
+  for(const key of keys){
+    const res=await queryCol(key);
+    res.docs.forEach(d=>{const o=S.outbox[key+'/'+d.id];if(o&&o.del)return;applyRemote(db,key,d)});   /* une suppression en attente n'est pas annulée par la relecture */
+    S.last[key]=res.max;
+  }
+  if(r==='admin')completeReleves();
+  persist();
+}
+async function commit(chunk){
+  const writes=chunk.map(it=>buildWrite(db,S.cfg.projectId,it.key,it.id,it.e)).filter(Boolean);
+  if(writes.length)await fsPost(':commit',{writes});
+}
+/* modification refusée par le serveur : on retire la copie locale ; la resynchronisation restaure la version officielle */
+function revertLocal(it){
+  if(it.key==='params'){db.params.upd=0;return}
+  const i=db[it.key].findIndex(x=>x.id===it.id);if(i>=0)db[it.key].splice(i,1);
+}
+async function push(){
+  S.rejected=0;
+  const items=Object.keys(S.outbox).map(k=>{const [key,...rest]=k.split('/');return {k,key,id:rest.join('/'),e:S.outbox[k]}});
+  for(let i=0;i<items.length;i+=100){
+    const chunk=items.slice(i,i+100);
+    try{await commit(chunk)}
+    catch(err){
+      if(!err.permission)throw err;
+      /* un lot refusé : on isole l'élément fautif pour ne pas bloquer les autres */
+      for(const it of chunk){
+        try{await commit([it])}
+        catch(e2){if(!e2.permission)throw e2;S.rejected++;delete S.outbox[it.k];revertLocal(it);S.last={params:S.last.params}}
+      }
+    }
+    chunk.forEach(it=>{const cur=S.outbox[it.k];if(cur&&cur.t===it.e.t)delete S.outbox[it.k]});
+    saveSync();
+  }
+}
+function handleSyncError(e){
+  if(e.cancel){return}
+  if(e.net){S.errKind='offline';S.err='';return}
+  if(e.handled)return;
+  if(e.reauth){S.errKind='reauth';S.err='Session expirée : reconnectez-vous avec votre mot de passe.';return}
+  if(e.permission){S.errKind='denied';S.err='Accès refusé par Firebase : vérifiez les règles et que votre e-mail est autorisé.';return}
+  S.errKind='error';S.err='Erreur de synchronisation ('+e.message+').';
+}
+async function syncNow(manual){
+  if(!syncOn())return;
+  if(syncing){again=true;return}
+  if(!navigator.onLine&&!manual){renderPill();return}
+  syncing=true;renderPill();renderSync();
+  let ok=false;
+  try{
+    await ensureToken();
+    await pullAll();
+    await push();
+    if(S.rejected)await pullAll();
+    S.lastOk=Date.now();S.err='';S.errKind='';ok=true;
+  }catch(e){handleSyncError(e)}
+  finally{
+    syncing=false;saveSync();
+    applyRole();renderPill();renderSync();refreshUI();
+    if(S.rejected&&isReleveur())toast('Un relevé a été refusé par le serveur (déjà saisi ou non autorisé).');
+    else if(manual)toast(ok?'Synchronisé ✔':(S.errKind==='offline'?'Hors connexion : modifications conservées':S.err||'Synchronisation impossible'));
+    if(again){again=false;scheduleSync(800)}
+  }
+}
+function scheduleSync(ms){
+  if(!syncOn())return;
+  clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow(false),ms||1500);
+}
+setInterval(()=>{if(syncOn()&&!document.hidden&&navigator.onLine)syncNow(false)},45000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleSync(300)});
+addEventListener('online',()=>{renderPill();scheduleSync(500)});
+addEventListener('offline',()=>{renderPill();renderSync()});
+
+function renderPill(){
+  const p=$('#pill');let t='';
+  if(!syncOn())t=navigator.onLine?'':'Hors connexion';
+  else if(syncing)t='⟳ Synchro…';
+  else if(S.errKind==='reauth'||S.errKind==='denied'||S.errKind==='error')t='⚠ Synchro';
+  else if(!navigator.onLine||S.errKind==='offline')t='Hors connexion'+(pending()?' · '+pending():'');
+  else if(pending())t='⏳ '+pending()+' en attente';
+  else t='✔ Synchronisé';
+  p.textContent=t;
+}
+function renderSync(){
+  const on=syncOn(),st=$('#sy-status');
+  let cls='st',txt;
+  if(!on)txt='Non configurée : l\'application fonctionne seule sur ce téléphone.';
+  else if(syncing)txt='Synchronisation en cours…';
+  else if(S.errKind==='denied'||S.errKind==='reauth'||S.errKind==='error'){cls+=' bad';txt=S.err}
+  else if(!navigator.onLine||S.errKind==='offline'){cls+=' warn';txt='Hors connexion. '+pending()+' modification(s) seront envoyées au retour du réseau.'}
+  else if(pending()){cls+=' warn';txt=pending()+' modification(s) en attente d\'envoi.'}
+  else{cls+=' ok';txt='✔ Synchronisé'+(S.lastOk?' à '+hhmm(S.lastOk):'')}
+  st.className=cls;st.textContent=txt;
+  const showLogin=!on||S.errKind==='reauth';
+  $('#sy-login').style.display=showLogin?'block':'none';
+  $('#sy-on').style.display=on&&!showLogin?'block':'none';
+  if(on&&showLogin){if(!$('#sy-cfg').value)$('#sy-cfg').value=JSON.stringify({apiKey:S.cfg.apiKey,projectId:S.cfg.projectId});$('#sy-email').value=S.email||''}
+  if(on){
+    const rl=S.role==='admin'?'Administrateur':(S.role==='releveur'?'Releveur':'Non autorisé');
+    $('#sy-info').textContent='Compte : '+(S.email||'')+' · Rôle : '+rl+(S.rejected?' · '+S.rejected+' modification(s) refusée(s) par le serveur':'');
+    const adm=S.role==='admin';
+    $('#sy-admin').style.display=adm?'block':'none';
+    if(adm&&document.activeElement!==$('#sy-cashiers'))$('#sy-cashiers').value=(db.roles.readers||[]).join('\n');
+  }
+}
+function parseCfg(txt){
+  txt=String(txt||'').trim();let o=null;
+  try{const m=txt.match(/\{[\s\S]*\}/);if(m)o=JSON.parse(m[0])}catch(e){}
+  if(!o){
+    o={};
+    const k=txt.match(/apiKey\s*["']?\s*[:=]\s*["']([^"']+)["']/),p=txt.match(/projectId\s*["']?\s*[:=]\s*["']([^"']+)["']/);
+    if(k)o.apiKey=k[1];if(p)o.projectId=p[1];
+  }
+  if(!o.apiKey||!o.projectId)return null;
+  const c={apiKey:String(o.apiKey).trim(),projectId:String(o.projectId).trim()};
+  ['authBase','tokenBase','fsBase'].forEach(x=>{if(o[x])c[x]=o[x]});
+  return c;
+}
+function authMsg(e){
+  const m=String(e.message||'');
+  if(e.net)return 'Pas de connexion internet.';
+  if(/INVALID_LOGIN_CREDENTIALS|INVALID_PASSWORD|EMAIL_NOT_FOUND/.test(m))return 'E-mail ou mot de passe incorrect.';
+  if(/OPERATION_NOT_ALLOWED|PASSWORD_LOGIN_DISABLED/.test(m))return 'Activez la connexion par e-mail/mot de passe dans Firebase (Authentication).';
+  if(/TOO_MANY_ATTEMPTS/.test(m))return 'Trop de tentatives : réessayez dans quelques minutes.';
+  if(/API key|API_KEY/i.test(m))return 'Clé API Firebase invalide.';
+  if(/USER_DISABLED/.test(m))return 'Ce compte est désactivé.';
+  return 'Connexion impossible ('+m+').';
+}
+$('#sy-connect').onclick=async()=>{
+  const cfg=parseCfg($('#sy-cfg').value),email=$('#sy-email').value.trim().toLowerCase(),pw=$('#sy-pw').value;
+  if(!cfg){toast('Configuration Firebase invalide : collez le bloc contenant apiKey et projectId');return}
+  if(!email||!pw){toast('Saisissez l\'e-mail et le mot de passe');return}
+  const btn=$('#sy-connect');btn.disabled=true;btn.textContent='Connexion…';
+  try{
+    const j=await signInRaw(cfg,email,pw);
+    const same=S.cfg&&S.cfg.projectId===cfg.projectId&&S.email===email&&S.init;
+    S={cfg,email,refresh:j.refreshToken,token:j.idToken,exp:Date.now()+(+j.expiresIn||3600)*1000,
+       last:same?S.last:{},outbox:same?S.outbox:{},init:!!same,role:same?S.role:'',err:'',errKind:''};
+    saveSync();$('#sy-pw').value='';
+    applyRole();renderSync();renderPill();
+    await syncNow(true);
+  }catch(e){toast(authMsg(e))}
+  finally{btn.disabled=false;btn.textContent='Se connecter et synchroniser'}
+};
+$('#sy-now').onclick=()=>syncNow(true);
+$('#pill').onclick=()=>{if(syncOn())syncNow(true);else go('reglages')};
+$('#sy-savec').onclick=()=>{
+  if(!isAdmin()){denied();return}
+  const list=[...new Set($('#sy-cashiers').value.split(/[\s,;]+/).map(s=>s.trim().toLowerCase()).filter(s=>/^\S+@\S+\.\S+$/.test(s)))].filter(e=>e!==myEmail());
+  db.roles.readers=list;db.roles.upd=Date.now();queue('roles','main');
+  if(save()){toast('Releveurs enregistrés ✔');renderSync()}
+};
+$('#sy-out').onclick=()=>{
+  const n=pending();
+  if(!confirm('Se déconnecter de la synchronisation ?'+(n?'\n'+n+' modification(s) non envoyée(s) ne seront pas transmises.':'')))return;
+  const wasReleveur=S.role==='releveur';
+  if(wasReleveur){
+    if(!confirm('Ce téléphone est un poste de relevé : les données locales seront effacées. Continuer ?'))return;
+    db=migrate(defaults());persist();
+  }
+  S={outbox:{},last:{}};saveSync();
+  lastId=null;refreshNoms();resetForm();showLast();applyRole();renderSync();renderPill();toast('Synchronisation désactivée');
+};
+
+/* ===================== DEMARRAGE ===================== */
+fillSelects();persist();refreshNoms();resetForm();applyRole();renderPill();
+if(curTab()==='saisie'&&!isAdmin())go('releves');
+if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))
+  navigator.serviceWorker.register('sw.js').catch(()=>{});
+if(syncOn())scheduleSync(600);
+</script>
+</body>
+</html>
