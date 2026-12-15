@@ -669,11 +669,18 @@ function askRemove(id){
 /* Bouton « Retour » du téléphone : chaque écran est une entrée d'historique, la touche Retour revient donc à
    l'écran précédent (ou referme le formulaire ouvert) au lieu de quitter l'application. Au tout premier écran,
    un 1er Retour prévient, un 2e Retour (sous 2,5 s) quitte. */
-let navReady=false,exitArmed=false,exitT=0;
+const APP_VER='2026-12-15 · Retour téléphone v2';
+let navReady=false,guarded=false,exitArmed=false,exitT=0;
 function pushNav(st){try{history.pushState(st,'')}catch(e){}}
+/* Chrome ignore (au bouton Retour) les entrées d'historique ajoutées SANS geste de l'utilisateur :
+   l'entrée de l'écran courant n'est donc créée qu'au premier toucher. */
+function ensureGuard(){
+  if(guarded||!navReady)return;
+  guarded=true;pushNav({tab:curTab()});
+}
 function go(t,fromPop){
   const prevEl=document.querySelector('section.on'),prevT=prevEl?prevEl.id.slice(2):'';
-  if(navReady&&!fromPop&&t!==prevT)pushNav({tab:t});
+  if(navReady&&!fromPop&&t!==prevT){ensureGuard();pushNav({tab:t})}
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='s-'+t));
   const nt=t==='paiement'?'releves':t;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===nt));
@@ -1042,7 +1049,7 @@ function openAbForm(id){
   $('#a-del').style.display=id?'block':'none';
   const was=$('#a-form').style.display==='block';
   $('#a-form').style.display='block';$('#a-form').scrollIntoView({behavior:'smooth',block:'start'});
-  if(navReady&&!was)pushNav({tab:curTab(),ov:'ab'});
+  if(navReady&&!was){ensureGuard();pushNav({tab:curTab(),ov:'ab'})}
   if(!id)$('#a-nom').focus();
 }
 function closeAbForm(fromPop){
@@ -1493,11 +1500,14 @@ $('#sy-out').onclick=()=>{
 fillSelects();persist();refreshNoms();resetForm();applyRole();renderPill();
 if(curTab()==='saisie'&&!isAdmin())go('releves');
 /* historique : une entrée « garde » en dessous de l'écran courant */
-try{history.scrollRestoration='manual';history.replaceState({root:true},'');history.pushState({tab:curTab()},'');navReady=true}catch(e){}
+try{history.scrollRestoration='manual';history.replaceState({root:true},'');navReady=true}catch(e){}
+['pointerup','touchend','click','keydown'].forEach(ev=>document.addEventListener(ev,ensureGuard,{capture:true,once:false,passive:true}));
+{const v=document.createElement('p');v.className='hint';v.id='app-ver';v.style.cssText='text-align:center;margin:18px 0 90px;opacity:.7';v.textContent='Suivi Eau · version '+APP_VER;$('#s-reglages').appendChild(v)}
 window.addEventListener('popstate',e=>{
   if(!navReady)return;
   const st=e.state||{};
   if(st.root){                                   /* on est revenu sous le premier écran */
+    if(!guarded)return;
     if(exitArmed){exitArmed=false;clearTimeout(exitT);history.back();return}      /* 2e Retour : on quitte */
     exitArmed=true;clearTimeout(exitT);exitT=setTimeout(()=>{exitArmed=false},2500);
     toast('Appuyez encore sur Retour pour quitter');
@@ -1514,7 +1524,7 @@ window.addEventListener('popstate',e=>{
 });
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))
-  navigator.serviceWorker.register('sw.js').catch(()=>{});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{try{r.update()}catch(e){}}).catch(()=>{});
 if(syncOn())scheduleSync(600);
 </script>
 </body>
