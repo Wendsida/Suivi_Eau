@@ -666,7 +666,14 @@ function askRemove(id){
 }
 
 /* ===================== NAVIGATION ===================== */
-function go(t){
+/* Bouton « Retour » du téléphone : chaque écran est une entrée d'historique, la touche Retour revient donc à
+   l'écran précédent (ou referme le formulaire ouvert) au lieu de quitter l'application. Au tout premier écran,
+   un 1er Retour prévient, un 2e Retour (sous 2,5 s) quitte. */
+let navReady=false,exitArmed=false,exitT=0;
+function pushNav(st){try{history.pushState(st,'')}catch(e){}}
+function go(t,fromPop){
+  const prevEl=document.querySelector('section.on'),prevT=prevEl?prevEl.id.slice(2):'';
+  if(navReady&&!fromPop&&t!==prevT)pushNav({tab:t});
   document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==='s-'+t));
   const nt=t==='paiement'?'releves':t;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.t===nt));
@@ -674,13 +681,7 @@ function go(t){
   if(t==='paiement')renderPay(); if(t==='reglages'){renderParams();renderSync()}
   window.scrollTo(0,0);
 }
-document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
-  /* Un clic sur Saisie ouvre toujours un NOUVEAU relevé. Il ne doit pas
-     conserver editId d'une ancienne correction, sinon le contrôle 48 h
-     bloque à tort l'enregistrement d'un nouvel index. */
-  if(b.dataset.t==='saisie') resetForm();
-  go(b.dataset.t);
-});
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 function curTab(){return document.querySelector('section.on').id.slice(2)}
 function refreshUI(){
   refreshNoms();const t=curTab();
@@ -1039,12 +1040,18 @@ function openAbForm(id){
   $('#a-nom').value=a.nom||'';$('#a-tel').value=a.tel||'';$('#a-compteur').value=a.compteur||'';
   $('#a-adresse').value=a.adresse||'';$('#a-index').value=a.indexInit===undefined||a.indexInit===null?'':a.indexInit;
   $('#a-del').style.display=id?'block':'none';
+  const was=$('#a-form').style.display==='block';
   $('#a-form').style.display='block';$('#a-form').scrollIntoView({behavior:'smooth',block:'start'});
+  if(navReady&&!was)pushNav({tab:curTab(),ov:'ab'});
   if(!id)$('#a-nom').focus();
 }
-function closeAbForm(){editAb=null;$('#a-form').style.display='none'}
+function closeAbForm(fromPop){
+  const open=$('#a-form').style.display==='block';
+  editAb=null;$('#a-form').style.display='none';
+  if(open&&fromPop!==true&&navReady&&history.state&&history.state.ov==='ab')history.back();   /* retire l'entrée d'historique du formulaire */
+}
 $('#a-new').onclick=()=>openAbForm(null);
-$('#a-cancel').onclick=closeAbForm;
+$('#a-cancel').onclick=()=>closeAbForm();
 $('#a-q').addEventListener('input',renderAbonnes);
 $('#a-save').onclick=()=>{
   if(!isAdmin()){denied();return}
@@ -1485,6 +1492,26 @@ $('#sy-out').onclick=()=>{
 /* ===================== DEMARRAGE ===================== */
 fillSelects();persist();refreshNoms();resetForm();applyRole();renderPill();
 if(curTab()==='saisie'&&!isAdmin())go('releves');
+/* historique : une entrée « garde » en dessous de l'écran courant */
+try{history.scrollRestoration='manual';history.replaceState({root:true},'');history.pushState({tab:curTab()},'');navReady=true}catch(e){}
+window.addEventListener('popstate',e=>{
+  if(!navReady)return;
+  const st=e.state||{};
+  if(st.root){                                   /* on est revenu sous le premier écran */
+    if(exitArmed){exitArmed=false;clearTimeout(exitT);history.back();return}      /* 2e Retour : on quitte */
+    exitArmed=true;clearTimeout(exitT);exitT=setTimeout(()=>{exitArmed=false},2500);
+    toast('Appuyez encore sur Retour pour quitter');
+    pushNav({tab:curTab()});return;
+  }
+  if(st.ov!=='ab')closeAbForm(true);
+  const t=st.tab;if(!t)return;
+  if(curTab()==='saisie'&&t!=='saisie'&&editId)resetForm();            /* quitter une modification en cours */
+  let target=t;
+  if(target==='paiement'&&!payRel)target='releves';
+  const b=document.querySelector('nav button[data-t="'+target+'"]');
+  if(target!=='paiement'&&b&&b.style.display==='none')target='releves';
+  go(target,true);
+});
 if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))
   navigator.serviceWorker.register('sw.js').catch(()=>{});

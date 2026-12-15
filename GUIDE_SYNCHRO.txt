@@ -92,3 +92,8 @@ POINTS À SAVOIR
   la récupèrent à la prochaine ouverture avec internet (parfois à la deuxième ouverture).
 - Données existantes : les anciens « montants payés » sont convertis automatiquement en
   encaissements au premier lancement de cette version.
+
+- BOUTON « RETOUR » DU TÉLÉPHONE : il revient à l'écran précédent (onglet, écran d'encaissement,
+  modification d'un relevé) ou referme le formulaire d'abonné ouvert. Au premier écran, un premier
+  Retour affiche « Appuyez encore sur Retour pour quitter » ; un second Retour dans les 2,5 secondes
+  quitte l'application.
