@@ -462,13 +462,13 @@ function pdfBytes(str){const u=new Uint8Array(str.length);for(let i=0;i<str.leng
 const COLS={abonnes:'eau_abonnes',releves:'eau_releves',factures:'eau_factures',paiements:'eau_paiements',params:'eau_params',roles:'eau_roles'};
 const FIELDS={
   abonnes:['nom','tel','adresse','compteur','indexInit','upd'],
-  releves:['abId','mois','annee','ancien','nouveau','by','upd','lock'],
+  releves:['abId','mois','annee','ancien','nouveau','by','upd'],
   factures:['prix','fixe','num','upd'],
   paiements:['relId','montant','date','by','x','xby','upd'],
   params:['prix','fixe','devise','annee','structure','contact','pied','seq','upd'],
   roles:['adminEmail','readers','upd']
 };
-const OPTIONAL=['lock'];   /* champs écrits seulement s'ils existent (le releveur n'envoie jamais « lock ») */
+const OPTIONAL=[];   /* champs écrits seulement s'ils existent */
 const WITH_DEL=['abonnes','releves','paiements'];   /* « del:false » rend vie à un enregistrement supprimé */
 const pick=(o,fs)=>{const r={};fs.forEach(f=>{if(o[f]!==undefined)r[f]=o[f]});return r};
 const hasTarif=r=>r.prix!==undefined&&r.prix!==null;
@@ -543,7 +543,7 @@ function applyRemote(d,key,doc){
 function buildWrite(d,pid,key,id,e){
   const name='projects/'+pid+'/databases/(default)/documents/'+COLS[key]+'/'+id;
   let f={};
-  if(e.del){f={del:true,upd:e.t};if(key==='releves')f.lock=false}
+  if(e.del){f={del:true,upd:e.t}}
   else if(key==='params'||key==='roles'){
     FIELDS[key].forEach(k=>{let v=d[key][k];if(v===undefined)v=null;f[k]=v});
   } else if(key==='factures'){
@@ -629,15 +629,9 @@ function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');clea
 const abByName=n=>db.abonnes.find(a=>norm(a.nom)===norm(n));
 const canShareFiles=()=>{try{return !!(navigator.canShare&&navigator.canShare({files:[new File(['x'],'x.pdf',{type:'application/pdf'})]}))}catch(e){return false}};
 function denied(){toast('Action réservée à l\'administrateur')}
-/* Le releveur peut corriger ou annuler ses propres relevés : récents (48 h), non verrouillés (facture émise / encaissement par l'administrateur) */
-const RV_WINDOW=48*3600*1000;
-const canRvEdit=r=>!!r&&isReleveur()&&r.by===myEmail()&&!r.lock&&Date.now()-(r.upd||0)<RV_WINDOW;
+/* Le releveur peut corriger ou annuler ses propres relevés, sans limite de durée ni verrou */
+const canRvEdit=r=>!!r&&isReleveur()&&r.by===myEmail();
 const hasLater=o=>db.releves.some(x=>x.abId===o.abId&&x.id!==o.id&&x.annee*12+x.mois>o.annee*12+o.mois);
-function lockReleve(id){   /* l'administrateur verrouille un relevé dès qu'une facture est émise ou un encaissement saisi */
-  if(!syncOn()||!isAdmin())return;
-  const r=db.releves.find(x=>x.id===id);if(!r||r.lock)return;
-  r.lock=true;r.upd=Date.now();queue('releves',id);save();
-}
 function removeReleve(id){   /* supprime le relevé et ses encaissements ; la suppression est propagée aux autres téléphones */
   db.paiements.filter(p=>p.relId===id).forEach(p=>queue('paiements',p.id,true));
   db.paiements=db.paiements.filter(p=>p.relId!==id);
@@ -649,7 +643,7 @@ function askRemove(id){
   const o=db.releves.find(x=>x.id===id);if(!o)return false;
   const per=o.nom+' ('+MOIS[o.mois]+' '+o.annee+')';
   if(isReleveur()){
-    if(!canRvEdit(o)){toast(o.lock?'Relevé verrouillé (facture émise ou encaissement) : demandez à l\'administrateur.':'Vous ne pouvez annuler que vos relevés des dernières 48 h.');return false}
+    if(!canRvEdit(o)){toast('Vous ne pouvez annuler que les relevés saisis avec votre compte.');return false}
     if(hasLater(o)){toast('Un relevé plus récent existe pour cet abonné : annulez-le d\'abord.');return false}
     if(!confirm('Annuler le relevé de '+per+' ?\nVous pourrez le ressaisir ensuite.'))return false;
   } else {
@@ -669,7 +663,7 @@ function askRemove(id){
 /* Bouton « Retour » du téléphone : chaque écran est une entrée d'historique, la touche Retour revient donc à
    l'écran précédent (ou referme le formulaire ouvert) au lieu de quitter l'application. Au tout premier écran,
    un 1er Retour prévient, un 2e Retour (sous 2,5 s) quitte. */
-const APP_VER='2026-12-15 · Retour téléphone v2';
+const APP_VER='2026-12-16 · Sans verrouillage (v3)';
 let navReady=false,guarded=false,exitArmed=false,exitT=0;
 function pushNav(st){try{history.pushState(st,'')}catch(e){}}
 /* Chrome ignore (au bouton Retour) les entrées d'historique ajoutées SANS geste de l'utilisateur :
@@ -735,11 +729,11 @@ function facture(id){
 }
 function downloadFacture(id){
   const f=facture(id);if(!f)return;
-  download(f.name,f.blob);toast('Facture '+f.num+' générée ✔');lockReleve(id);
+  download(f.name,f.blob);toast('Facture '+f.num+' générée ✔');
 }
 async function shareFacture(id){
   const f=facture(id);if(!f)return;
-  const file=new File([f.blob],f.name,{type:'application/pdf'});lockReleve(id);
+  const file=new File([f.blob],f.name,{type:'application/pdf'});
   try{
     if(canShareFiles())await navigator.share({files:[file],title:'Facture '+f.num});
     else download(f.name,f.blob);
@@ -749,7 +743,7 @@ async function shareFacture(id){
 /* ===================== ENCAISSEMENTS ===================== */
 function addPaiement(relId,montant,date){
   const p={id:uid(),relId,montant:+montant,date:date||todayStr(),by:myEmail(),x:false,xby:null,upd:Date.now()};
-  db.paiements.push(p);queue('paiements',p.id);lockReleve(relId);return p;
+  db.paiements.push(p);queue('paiements',p.id);return p;
 }
 function cancelPaiement(id){
   const p=db.paiements.find(x=>x.id===id);if(!p||p.x)return;
@@ -896,7 +890,7 @@ function showLast(){
 function saveReading(){
   if(editId){   /* correction d'un de ses relevés : seul le nouvel index change */
     const o=db.releves.find(x=>x.id===editId);
-    if(!o||!canRvEdit(o)){toast('Correction impossible : relevé verrouillé ou trop ancien.');resetForm();return}
+    if(!o||!canRvEdit(o)){toast('Correction impossible : ce relevé n\'a pas été saisi avec votre compte.');resetForm();return}
     if(hasLater(o)){toast('Un relevé plus récent existe pour cet abonné : annulez-le d\'abord.');return}
     const nv=formRecord().nouveau;
     if(isNaN(nv)){toast('Saisissez le nouvel index.');return}
@@ -959,7 +953,7 @@ $('#last-pdf').onclick=()=>lastId&&downloadFacture(lastId);
 $('#last-share').onclick=()=>lastId&&shareFacture(lastId);
 function editRecord(id){
   const r=db.releves.find(x=>x.id===id);if(!r)return;
-  if(isReleveur()&&!canRvEdit(r)){toast(r.lock?'Relevé verrouillé (facture émise ou encaissement) : demandez à l\'administrateur.':'Vous ne pouvez corriger que vos relevés des dernières 48 h.');return}
+  if(isReleveur()&&!canRvEdit(r)){toast('Vous ne pouvez corriger que les relevés saisis avec votre compte.');return}
   editId=id;autoAncien=false;
   $('#titreForm').textContent='Modifier le relevé';
   $('#f-nom').value=r.nom;$('#f-mois').value=r.mois;$('#f-annee').value=r.annee;
@@ -984,7 +978,7 @@ function renderList(){
     $('#l-list').innerHTML=list.length?list.map(r=>`<div class="item" style="cursor:default">
       <span class="n">${esc(r.nom)}</span><span class="r">${fmt(r.nouveau-r.ancien)} m³</span>
       <span class="s">${MOIS[r.mois]} ${r.annee}</span><span class="s r" style="font-weight:400">${fmt(r.ancien)} → ${fmt(r.nouveau)}</span>
-      ${canRvEdit(r)?`<div class="acts"><button class="sm" data-rvedit="${r.id}">✏️ Corriger</button><button class="sm dan" data-rvdel="${r.id}">Annuler</button></div>`:(r.by===myEmail()&&r.lock?'<span class="s">🔒 Verrouillé par l\'administrateur</span>':'')}</div>`).join('')
+      ${canRvEdit(r)?`<div class="acts"><button class="sm" data-rvedit="${r.id}">✏️ Corriger</button><button class="sm dan" data-rvdel="${r.id}">Annuler</button></div>`:''}</div>`).join('')
       :'<div class="empty">Aucun relevé.<br>Synchronisez pour récupérer les relevés précédents.</div>';
     return;
   }
@@ -1391,7 +1385,7 @@ async function syncNow(manual){
   finally{
     syncing=false;saveSync();
     applyRole();renderPill();renderSync();refreshUI();
-    if(S.rejected&&isReleveur())toast('Un relevé a été refusé par le serveur (déjà saisi, verrouillé par l\'administrateur ou délai de 48 h dépassé). Les données officielles ont été rechargées.');
+    if(S.rejected&&isReleveur())toast('Un relevé a été refusé par le serveur (par exemple : déjà saisi par l\'administrateur pour ce mois). Les données officielles ont été rechargées.');
     else if(manual)toast(ok?'Synchronisé ✔':(S.errKind==='offline'?'Hors connexion : modifications conservées':S.err||'Synchronisation impossible'));
     if(again){again=false;scheduleSync(800)}
   }
