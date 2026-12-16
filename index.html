@@ -663,7 +663,7 @@ function askRemove(id){
 /* Bouton « Retour » du téléphone : chaque écran est une entrée d'historique, la touche Retour revient donc à
    l'écran précédent (ou referme le formulaire ouvert) au lieu de quitter l'application. Au tout premier écran,
    un 1er Retour prévient, un 2e Retour (sous 2,5 s) quitte. */
-const APP_VER='2026-12-16 · Sans verrouillage (v3)';
+const APP_VER='2026-12-16 · Sans verrouillage (v3.1)';
 let navReady=false,guarded=false,exitArmed=false,exitT=0;
 function pushNav(st){try{history.pushState(st,'')}catch(e){}}
 /* Chrome ignore (au bouton Retour) les entrées d'historique ajoutées SANS geste de l'utilisateur :
@@ -1299,7 +1299,7 @@ async function pullAll(){
   let raw;
   try{raw=await queryCol('roles')}
   catch(e){
-    if(e.permission){S.role='none';S.errKind='denied';S.err='Accès refusé : ce compte n\'est pas autorisé, ou l\'administrateur n\'a pas encore initialisé les données.';const er=new Error('denied');er.handled=true;throw er}
+    if(e.permission){S.role='none';S.errKind='denied';S.err='Accès refusé par le projet Firebase « '+((S.cfg&&S.cfg.projectId)||'?')+' » : compte non autorisé, règles Firestore Eau absentes de ce projet, ou administrateur pas encore initialisé.';const er=new Error('denied');er.handled=true;throw er}
     throw e;
   }
   const me=myEmail(),remoteHas=raw.docs.some(d=>d.id==='main')||!!S.last.roles;
@@ -1425,7 +1425,7 @@ function renderSync(){
   if(on&&showLogin){if(!$('#sy-cfg').value)$('#sy-cfg').value=JSON.stringify({apiKey:S.cfg.apiKey,projectId:S.cfg.projectId});$('#sy-email').value=S.email||''}
   if(on){
     const rl=S.role==='admin'?'Administrateur':(S.role==='releveur'?'Releveur':'Non autorisé');
-    $('#sy-info').textContent='Compte : '+(S.email||'')+' · Rôle : '+rl+(S.rejected?' · '+S.rejected+' modification(s) refusée(s) par le serveur':'');
+    $('#sy-info').textContent='Compte : '+(S.email||'')+' · Rôle : '+rl+' · Projet Firebase : '+((S.cfg&&S.cfg.projectId)||'?')+(S.rejected?' · '+S.rejected+' modification(s) refusée(s) par le serveur':'');
     const adm=S.role==='admin';
     $('#sy-admin').style.display=adm?'block':'none';
     if(adm&&document.activeElement!==$('#sy-cashiers'))$('#sy-cashiers').value=(db.roles.readers||[]).join('\n');

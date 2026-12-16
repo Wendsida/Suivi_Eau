@@ -10,9 +10,9 @@ PRINCIPE
     * ne peut pas modifier la liste des abonnés (ni en ajouter) ;
     * ne peut pas modifier l'ancien index (il est imposé : dernier index connu, ou index initial
       du compteur) ;
-    * peut CORRIGER ou ANNULER son propre relevé (onglet Relevés : « Corriger » / « Annuler »)
-      pendant 48 heures, tant que l'administrateur ne l'a pas verrouillé (voir plus bas) et
-      qu'aucun relevé plus récent n'existe pour cet abonné. Après annulation, il peut le ressaisir.
+    * peut CORRIGER ou ANNULER ses propres relevés (ceux saisis avec son compte ; onglet Relevés :
+      « Corriger » / « Annuler »), sans limite de durée et sans verrouillage, tant qu'aucun relevé
+      plus récent n'existe pour cet abonné. Après annulation, il peut le ressaisir.
   Ces interdictions sont appliquées par l'application ET par le serveur (règles Firestore) :
   même un téléphone modifié ne pourrait pas les contourner.
 - Chaque téléphone garde toutes ses données : l'application marche sans internet. Les relevés
@@ -65,15 +65,13 @@ PRINCIPE
 POINTS À SAVOIR
 - Un seul relevé par abonné et par mois pour le releveur (un doublon est bloqué). Il ne peut pas
   saisir un mois antérieur au dernier relevé de l'abonné, ni un nouvel index inférieur à l'ancien.
-- Erreur de saisie du releveur : il corrige ou annule lui-même son relevé (48 h, sauf verrou).
+- Erreur de saisie du releveur : il corrige ou annule lui-même son relevé (sans délai ni verrou).
   L'administrateur peut toujours le modifier (« Modifier ») ou le supprimer (« Supprimer »),
   à tout moment ; le releveur peut ensuite ressaisir ce relevé.
-- VERROU : dès que l'administrateur enregistre un encaissement ou télécharge / partage la
-  facture PDF d'un relevé, ce relevé est verrouillé : le releveur ne peut plus le toucher
-  (« 🔒 Verrouillé par l'administrateur »). Supprimer un relevé supprime aussi ses encaissements.
-- Les numéros de facture sont attribués par l'administrateur (ordre chronologique), donc uniques.
-- Hors connexion : l'indicateur affiche le nombre de modifications en attente ; elles partent
-  toutes seules au retour du réseau (vous pouvez aussi toucher l'indicateur).
+- Pas de verrouillage : une facture ou un encaissement n'empêche pas le releveur de corriger son
+  relevé. Si un index est corrigé après l'émission de la facture, le montant se recalcule : pensez à
+  régénérer la facture. Un relevé saisi par l'administrateur ne peut être modifié que par lui.
+  Supprimer un relevé supprime aussi ses encaissements.
 - IMPORT (administrateur, Réglages > Données > « Importer un fichier ») :
     * un fichier .json (sauvegarde) remplace toutes les données, y compris en ligne et sur le
       téléphone du releveur à sa prochaine synchro ; les droits (releveurs) sont conservés ;
@@ -97,3 +95,7 @@ POINTS À SAVOIR
   modification d'un relevé) ou referme le formulaire d'abonné ouvert. Au premier écran, un premier
   Retour affiche « Appuyez encore sur Retour pour quitter » ; un second Retour dans les 2,5 secondes
   quitte l'application.
+  (Le Retour ne fonctionne qu'après un premier toucher de l'écran, ce qui est automatique à l'usage.)
+- VÉRIFIER LA VERSION : Réglages > tout en bas, la ligne « Suivi Eau · version … » doit indiquer
+  « Retour téléphone v2 ». Sinon, fermez complètement l'application et rouvrez-la avec internet
+  (parfois deux fois) : la mise à jour est maintenant prise dès l'ouverture suivante.
