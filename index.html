@@ -184,6 +184,20 @@ textarea:focus{outline:2px solid var(--pri2)}
     <select id="r-annee"></select>
   </div>
   <div class="card scroll"><table id="r-table"></table></div>
+  <h2 style="margin:20px 4px 8px;font-size:16px;color:var(--pri)">Impayés par abonné et par mois</h2>
+  <div class="card">
+    <div class="row">
+      <div><label for="im-annee" style="margin-top:0">Période</label><select id="im-annee"></select></div>
+      <div><label for="im-vue" style="margin-top:0">Affichage</label><select id="im-vue"><option value="liste">Liste</option><option value="grille">Grille</option></select></div>
+    </div>
+    <label for="im-q">Rechercher un abonné</label><input id="im-q" type="search" placeholder="Nom de l'abonné">
+    <label style="display:flex;gap:10px;align-items:center;font-weight:400;margin-top:12px"><input type="checkbox" id="im-seul" checked style="width:22px;min-height:0;margin:0"> Afficher seulement les impayés</label>
+  </div>
+  <div class="tot" id="im-tot"></div>
+  <div id="im-list"></div>
+  <p id="im-cap" class="s" style="display:none;margin:4px 4px 8px;color:var(--muted);font-size:13px"></p>
+  <div class="card scroll" id="im-gridwrap" style="display:none"><table id="im-grid" style="min-width:640px"></table></div>
+  <button class="sec" id="im-csv" style="margin-top:8px">⬇️ Exporter les impayés (CSV)</button>
 </section>
 
 <!-- REGLAGES -->
@@ -592,6 +606,32 @@ function mapAbonnesCsv(rows,normFn){
     return {nom:g(ix.nom),tel:g(ix.tel),adresse:g(ix.adresse),compteur:g(ix.compteur),indexInit:n!==''&&!isNaN(+n)&&+n>=0?+n:''};
   });
 }
+
+/* Impayés par abonné et par mois. o = {annee (null = toutes), q (recherche), seulement (impayés seulement)} */
+function impayes(releves,o){
+  o=o||{};const qn=norm(o.q||''),map=new Map(),pos=x=>Math.round((+x||0)*100)/100>0;
+  releves.forEach(r=>{
+    if(o.annee!=null&&r.annee!==o.annee)return;
+    if(qn&&!norm(r.nom).includes(qn))return;
+    const k=r.abId||('n:'+norm(r.nom));
+    let a=map.get(k);if(!a){a={abId:r.abId||null,nom:r.nom,reste:0,nbImpayes:0,lignes:[],cells:Array(12).fill(null)};map.set(k,a)}
+    const c=calc(r);
+    a.lignes.push({id:r.id,mois:r.mois,annee:r.annee,total:c.total,paye:c.paye,reste:c.reste,num:r.num||''});
+    if(pos(c.reste)){a.reste+=c.reste;a.nbImpayes++}
+    const cell=a.cells[r.mois];
+    a.cells[r.mois]=cell?{id:cell.id,reste:cell.reste+c.reste,total:cell.total+c.total}:{id:r.id,reste:c.reste,total:c.total};
+  });
+  let abonnes=[...map.values()];
+  abonnes.forEach(a=>a.lignes.sort((x,y)=>(x.annee*12+x.mois)-(y.annee*12+y.mois)));
+  if(o.seulement){abonnes=abonnes.filter(a=>a.nbImpayes>0);abonnes.forEach(a=>{a.lignes=a.lignes.filter(l=>pos(l.reste))})}
+  abonnes.sort((x,y)=>y.reste-x.reste||x.nom.localeCompare(y.nom,'fr'));
+  const mois=Array(12).fill(0);let reste=0,nbReleves=0,nbAbonnes=0;
+  abonnes.forEach(a=>{
+    reste+=a.reste;nbReleves+=a.nbImpayes;if(a.nbImpayes>0)nbAbonnes++;
+    a.cells.forEach((c,m)=>{if(c&&pos(c.reste))mois[m]+=c.reste});
+  });
+  return {abonnes,reste,nbReleves,nbAbonnes,mois};
+}
 /*END-PURE*/
 
 /* ===================== ETAT / STOCKAGE ===================== */
@@ -663,7 +703,7 @@ function askRemove(id){
 /* Bouton « Retour » du téléphone : chaque écran est une entrée d'historique, la touche Retour revient donc à
    l'écran précédent (ou referme le formulaire ouvert) au lieu de quitter l'application. Au tout premier écran,
    un 1er Retour prévient, un 2e Retour (sous 2,5 s) quitte. */
-const APP_VER='2026-12-16 · Sans verrouillage (v3.1)';
+const APP_VER='2026-12-16 · Impayés par abonné (v3.2)';
 let navReady=false,guarded=false,exitArmed=false,exitT=0;
 function pushNav(st){try{history.pushState(st,'')}catch(e){}}
 /* Chrome ignore (au bouton Retour) les entrées d'historique ajoutées SANS geste de l'utilisateur :
@@ -1107,8 +1147,52 @@ function renderRecap(){
   const line=x=>`<td>${x.mois}</td><td>${x.nb}</td><td>${fmt(x.conso)}</td><td>${fmt(x.total)}</td><td>${fmt(x.paye)}</td><td>${fmt(x.reste)}</td><td>${x.total?Math.round(x.paye/x.total*100)+' %':''}</td>`;
   $('#r-table').innerHTML=`<thead><tr><th>Mois</th><th>Rel.</th><th>m³</th><th>Total (${esc(db.params.devise)})</th><th>Payé</th><th>Reste</th><th>Recouv.</th></tr></thead>
     <tbody>${rows.map(x=>`<tr>${line(x)}</tr>`).join('')}</tbody><tfoot><tr>${line(tot)}</tr></tfoot>`;
+  renderImpayes();
 }
 $('#r-annee').addEventListener('input',renderRecap);
+
+/* ---- Impayés par abonné et par mois ---- */
+const MOIS_C=['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Aoû','Sep','Oct','Nov','Déc'];
+function renderImpayes(){
+  if(!isAdmin())return;
+  const ans=[...new Set([db.params.annee,...db.releves.map(r=>r.annee)])].sort((a,b)=>b-a);
+  const sel=$('#im-annee'),prev=sel.value;
+  sel.innerHTML='<option value="all">Toutes</option>'+ans.map(a=>`<option value="${a}">${a}</option>`).join('');
+  sel.value=prev&&[...sel.options].some(o=>o.value===prev)?prev:'all';
+  const grille=$('#im-vue').value==='grille',q=$('#im-q').value,seul=$('#im-seul').checked;
+  const annee=sel.value==='all'?null:+sel.value,dev=esc(db.params.devise);
+  const g=impayes(db.releves,{annee,q,seulement:seul});
+  $('#im-tot').innerHTML=`<div>Total dû<b>${fmt(g.reste)}</b></div><div>Abonnés concernés<b>${g.nbAbonnes}</b></div><div>Relevés impayés<b>${g.nbReleves}</b></div>`;
+  $('#im-list').style.display=grille?'none':'block';$('#im-gridwrap').style.display=grille?'block':'none';$('#im-cap').style.display=grille?'block':'none';
+  if(!grille){
+    $('#im-list').innerHTML=g.abonnes.length?g.abonnes.map(a=>`<div class="item" style="cursor:default">
+      <span class="n">${esc(a.nom)}</span><span class="r" style="color:${a.reste>0?'var(--bad)':'var(--ok)'}">${a.reste>0?fmt(a.reste)+' '+dev:'✔ À jour'}</span>
+      <span class="s">${a.nbImpayes?a.nbImpayes+' mois impayé(s)':'Aucun impayé'}</span><span></span>
+      ${a.lignes.map(l=>`<span class="s" style="padding-top:6px">${MOIS[l.mois]} ${l.annee}${l.paye>0?' · payé '+fmt(l.paye)+' sur '+fmt(l.total):' · '+fmt(l.total)}</span>
+        <span class="r" style="padding-top:2px;font-weight:600">${l.reste>0.005?`<span style="color:var(--bad)">${fmt(l.reste)}</span> <button class="sm" data-pay="${l.id}">💰</button>`:'<span style="color:var(--ok)">✔ Soldé</span>'}</span>`).join('')}
+    </div>`).join(''):`<div class="empty">${seul?'Aucun impayé pour cette sélection 🎉':'Aucun relevé pour cette sélection.'}</div>`;
+    return;
+  }
+  /* grille : une année précise (année en cours des réglages si « toutes les années ») */
+  const ga=annee===null?db.params.annee:annee,gg=impayes(db.releves,{annee:ga,q,seulement:seul});
+  const cell=c=>!c?'<td style="color:var(--muted);text-align:center">·</td>':(c.reste>0.005?`<td style="text-align:right;color:var(--bad);font-weight:700" data-pay="${c.id}">${fmt(c.reste)}</td>`:'<td style="text-align:center;color:var(--ok)">✔</td>');
+  $('#im-cap').textContent='Reste à payer par mois — année '+ga+(annee===null?' (choisissez une année dans « Période » pour en changer)':'')+'. Touchez un montant pour encaisser.';
+  const stk='position:sticky;left:0;background:var(--card);z-index:1';
+  $('#im-grid').innerHTML=`<thead><tr><th style="${stk}">Abonné</th>${MOIS_C.map(m=>`<th>${m}</th>`).join('')}<th>Total</th></tr></thead>
+    <tbody>${gg.abonnes.map(a=>`<tr><td style="${stk};font-weight:600">${esc(a.nom)}</td>${a.cells.map(cell).join('')}<td style="text-align:right;font-weight:700">${fmt(a.reste)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td style="${stk}">Total</td>${gg.mois.map(v=>`<td style="text-align:right">${v>0.005?fmt(v):''}</td>`).join('')}<td style="text-align:right">${fmt(gg.reste)}</td></tr></tfoot>`;
+  if(!gg.abonnes.length)$('#im-grid').innerHTML+=`<tbody><tr><td colspan="14" style="text-align:center;color:var(--muted)">${seul?'Aucun impayé en '+ga+' 🎉':'Aucun relevé en '+ga}</td></tr></tbody>`;
+}
+['input','change'].forEach(ev=>['#im-annee','#im-vue','#im-q','#im-seul'].forEach(s=>$(s).addEventListener(ev,renderImpayes)));
+$('#s-recap').addEventListener('click',e=>{const b=e.target.closest('[data-pay]');if(b&&isAdmin())openPay(b.dataset.pay)});
+$('#im-csv').onclick=()=>{
+  const sel=$('#im-annee').value,annee=sel==='all'?null:+sel,g=impayes(db.releves,{annee,q:$('#im-q').value,seulement:true});
+  if(!g.abonnes.length){toast('Aucun impayé à exporter');return}
+  const q=s=>'"'+String(s).replace(/"/g,'""')+'"',d=db.params.devise;
+  const rows=[];g.abonnes.forEach(a=>a.lignes.forEach(l=>rows.push([q(a.nom),MOIS[l.mois],l.annee,nf(l.total),nf(l.paye),nf(l.reste),l.num].join(';'))));
+  rows.push(['"TOTAL"','','','','',nf(g.reste),''].join(';'));
+  download('impayes_eau_'+todayStr()+'.csv','﻿'+[['Abonné','Mois','Année',`Total à payer (${d})`,`Payé (${d})`,`Reste à payer (${d})`,'N° facture'].map(q).join(';'),...rows].join('\r\n'),'text/csv;charset=utf-8');
+};
 
 /* ===================== REGLAGES / DONNEES ===================== */
 function renderParams(){

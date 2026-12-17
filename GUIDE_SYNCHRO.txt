@@ -99,3 +99,12 @@ POINTS À SAVOIR
 - VÉRIFIER LA VERSION : Réglages > tout en bas, la ligne « Suivi Eau · version … » doit indiquer
   « Retour téléphone v2 ». Sinon, fermez complètement l'application et rouvrez-la avec internet
   (parfois deux fois) : la mise à jour est maintenant prise dès l'ouverture suivante.
+
+- IMPAYÉS PAR ABONNÉ ET PAR MOIS (administrateur, onglet Récap, sous le tableau mensuel) :
+    * « Liste » : chaque abonné avec son total dû et le détail mois par mois ; le bouton 💰 ouvre
+      l'encaissement du mois concerné ;
+    * « Grille » : tableau abonné × mois (Jan à Déc) avec le reste à payer ; ✔ = soldé, · = pas de relevé ;
+      toucher un montant ouvre l'encaissement ;
+    * filtres : période (toutes les années ou une année), recherche par nom, « seulement les impayés » ;
+    * « Exporter les impayés (CSV) » : un fichier pour Excel avec une ligne par mois impayé et le total.
+  Le releveur n'a pas accès à cet écran (aucun montant).

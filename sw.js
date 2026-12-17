@@ -1,7 +1,7 @@
 /* Service worker : usage 100 % hors connexion, avec mise à jour fiable.
    Réseau d'abord (4 s max, sans cache HTTP) puis copie locale : une nouvelle version est donc prise
    dès la prochaine ouverture avec internet. Changez le numéro ci-dessous à chaque mise à jour. */
-const CACHE = 'suivi-eau-v9';
+const CACHE = 'suivi-eau-v10';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
