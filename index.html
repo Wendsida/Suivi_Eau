@@ -403,6 +403,7 @@ function pdfInvoice(v){
   txt(R,124,'DÉTAILS',8,{bold:1,color:C.gray,align:'right'});
   txt(R,142,"Date d'émission : "+v.date,10,{align:'right'});
   txt(R,157,'Période : '+v.periode,10,{align:'right',bold:1});
+  if(v.dtReleve)txt(R,172,'Relevé effectué le '+v.dtReleve,9,{align:'right',color:C.gray});
 
   // Tableau
   const ty=232;
@@ -477,7 +478,7 @@ const COLS={abonnes:'eau_abonnes',releves:'eau_releves',factures:'eau_factures',
 const FIELDS={
   abonnes:['nom','tel','adresse','compteur','indexInit','upd'],
   releves:['abId','mois','annee','ancien','nouveau','by','upd'],
-  factures:['prix','fixe','num','upd'],
+  factures:['prix','fixe','num','dt','upd'],
   paiements:['relId','montant','date','by','x','xby','upd'],
   params:['prix','fixe','devise','annee','structure','contact','pied','seq','upd'],
   roles:['adminEmail','readers','upd']
@@ -531,6 +532,7 @@ function applyRemote(d,key,doc){
     const r=d.releves.find(x=>x.id===doc.id);
     if(!r){(d.pf=d.pf||{})[doc.id]=pick(doc,FIELDS.factures);return true}
     if(!hasTarif(r)||(doc.upd||0)>(r.fupd||0)){r.prix=doc.prix;r.fixe=doc.fixe;r.num=doc.num;r.fupd=doc.upd||0}
+    if(doc.dt!=null&&(+doc.dt>0)&&!(+r.dt>0))r.dt=+doc.dt;      /* date et heure du relevé (posées à la création) */
     return true;
   }
   const arr=d[key],i=arr.findIndex(x=>x.id===doc.id);
@@ -540,7 +542,7 @@ function applyRemote(d,key,doc){
   }
   if(i<0){
     const n={id:doc.id,...pick(doc,FIELDS[key])};
-    if(key==='releves'&&d.pf&&d.pf[doc.id]){const f=d.pf[doc.id];n.prix=f.prix;n.fixe=f.fixe;n.num=f.num;n.fupd=f.upd||0;delete d.pf[doc.id]}
+    if(key==='releves'&&d.pf&&d.pf[doc.id]){const f=d.pf[doc.id];n.prix=f.prix;n.fixe=f.fixe;n.num=f.num;n.fupd=f.upd||0;if(f.dt!=null&&+f.dt>0)n.dt=+f.dt;delete d.pf[doc.id]}
     arr.push(n);return true;
   }
   const L=arr[i];
@@ -563,7 +565,7 @@ function buildWrite(d,pid,key,id,e){
   } else if(key==='factures'){
     const r=d.releves.find(x=>x.id===id);
     if(!r||!hasTarif(r))return null;
-    f={prix:r.prix,fixe:r.fixe,num:r.num===undefined?null:r.num,upd:r.fupd||r.upd||0};
+    f={prix:r.prix,fixe:r.fixe,num:r.num===undefined?null:r.num,dt:+r.dt>0?+r.dt:0,upd:r.fupd||r.upd||0};
   } else {
     const src=d[key].find(x=>x.id===id);
     if(!src)return null;
@@ -639,6 +641,10 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>(Math.round((+n||0)*100)/100).toLocaleString('fr-FR');
 const fdate=d=>d?d.split('-').reverse().join('/'):'';
+/* Date et heure du relevé : posées automatiquement à l'enregistrement (champ dt) ; pour un ancien relevé, date de dernière modification */
+const rdt=r=>+r.dt>1e12?+r.dt:(+r.upd>1e12?+r.upd:0);
+const p2=n=>String(n).padStart(2,'0');
+const fdt=ms=>{if(!ms)return '';const d=new Date(ms);return p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+' à '+p2(d.getHours())+':'+p2(d.getMinutes())};
 const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
 function load(){try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&d.params&&Array.isArray(d.releves))return d}catch(e){}return defaults()}
 
@@ -703,7 +709,7 @@ function askRemove(id){
 /* Bouton « Retour » du téléphone : chaque écran est une entrée d'historique, la touche Retour revient donc à
    l'écran précédent (ou referme le formulaire ouvert) au lieu de quitter l'application. Au tout premier écran,
    un 1er Retour prévient, un 2e Retour (sous 2,5 s) quitte. */
-const APP_VER='2026-12-16 · Impayés par abonné (v3.2)';
+const APP_VER='2026-12-16 · Date du relevé sur la facture (v3.3)';
 let navReady=false,guarded=false,exitArmed=false,exitT=0;
 function pushNav(st){try{history.pushState(st,'')}catch(e){}}
 /* Chrome ignore (au bouton Retour) les entrées d'historique ajoutées SANS geste de l'utilisateur :
@@ -757,7 +763,7 @@ function factureData(r){
   if(!r.num){r.num=numFact(r.annee,++db.params.seq);db.params.upd=Date.now();queue('params','main');queue('releves',r.id);r.upd=Date.now();save()}
   const c=calc(r),ab=db.abonnes.find(a=>a.id===r.abId)||{},p=db.params;
   return {structure:p.structure,contact:p.contact,pied:p.pied,devise:p.devise,num:r.num,date:fdate(todayStr()),
-    periode:MOIS[r.mois]+' '+r.annee,nom:r.nom,adresse:ab.adresse||'',tel:ab.tel||'',compteur:ab.compteur||'',
+    periode:MOIS[r.mois]+' '+r.annee,dtReleve:fdt(rdt(r)),nom:r.nom,adresse:ab.adresse||'',tel:ab.tel||'',compteur:ab.compteur||'',
     ancien:r.ancien,nouveau:r.nouveau,conso:c.conso,prix:r.prix,montant:c.montant,fixe:r.fixe,total:c.total,
     paye:c.paye,datePaiement:fdate(r.date),reste:c.reste,statut:c.statut};
 }
@@ -972,7 +978,7 @@ $('#btn-save').onclick=()=>{
     if(i>=0){const o=db.releves[i];db.releves[i]={...o,...r,prix:o.prix,fixe:o.fixe,id:editId,num:o.num,upd:now};queue('releves',editId)}
   } else {
     id=uid();r.num=numFact(r.annee,++db.params.seq);db.params.upd=now;queue('params','main');
-    db.releves.push({...r,id,by:myEmail(),upd:now,fupd:now});queue('releves',id);
+    db.releves.push({...r,id,by:myEmail(),upd:now,fupd:now,dt:now});queue('releves',id);
     if(payAmt>0)addPaiement(id,payAmt,payDate);
   }
   if(save()){
@@ -1017,7 +1023,7 @@ function renderList(){
     $('#l-tot').innerHTML=`<div>Relevés<b>${list.length}</b></div><div>m³ au total<b>${fmt(list.reduce((s,r)=>s+(r.nouveau-r.ancien),0))}</b></div><div>${MOIS[new Date().getMonth()]}<b>${db.releves.filter(r=>r.annee===new Date().getFullYear()&&r.mois===new Date().getMonth()).length}/${db.abonnes.length}</b></div>`;
     $('#l-list').innerHTML=list.length?list.map(r=>`<div class="item" style="cursor:default">
       <span class="n">${esc(r.nom)}</span><span class="r">${fmt(r.nouveau-r.ancien)} m³</span>
-      <span class="s">${MOIS[r.mois]} ${r.annee}</span><span class="s r" style="font-weight:400">${fmt(r.ancien)} → ${fmt(r.nouveau)}</span>
+      <span class="s">${MOIS[r.mois]} ${r.annee}${rdt(r)?' · '+fdt(rdt(r)):''}</span><span class="s r" style="font-weight:400">${fmt(r.ancien)} → ${fmt(r.nouveau)}</span>
       ${canRvEdit(r)?`<div class="acts"><button class="sm" data-rvedit="${r.id}">✏️ Corriger</button><button class="sm dan" data-rvdel="${r.id}">Annuler</button></div>`:''}</div>`).join('')
       :'<div class="empty">Aucun relevé.<br>Synchronisez pour récupérer les relevés précédents.</div>';
     return;
@@ -1027,7 +1033,7 @@ function renderList(){
   $('#l-tot').innerHTML=`<div>Total à payer<b>${fmt(T)}</b></div><div>Total payé<b>${fmt(P)}</b></div><div>Reste<b>${fmt(R)}</b></div>`;
   $('#l-list').innerHTML=list.length?list.map(r=>{const c=calc(r);return `<div class="item" data-id="${r.id}">
     <span class="n">${esc(r.nom)}</span><span class="r">${fmt(c.total)} ${dev}</span>
-    <span class="s">${MOIS[r.mois]} ${r.annee} · ${fmt(c.conso)} m³${r.by&&r.by!==myEmail()?' · relevé par '+esc(r.by):''}</span><span class="r"><span class="badge ${c.statut}">${c.statut}</span></span>
+    <span class="s">${MOIS[r.mois]} ${r.annee} · ${fmt(c.conso)} m³${r.by&&r.by!==myEmail()?' · relevé par '+esc(r.by):''}${rdt(r)?' · relevé le '+fdt(rdt(r)):''}</span><span class="r"><span class="badge ${c.statut}">${c.statut}</span></span>
     ${c.reste>0?`<span class="s">Reste à payer : ${fmt(c.reste)} ${dev}</span>`:''}
     <div class="acts">${c.reste>0?`<button class="sm" data-pay="${r.id}">💰 Encaisser</button>`:''}<button class="sm sec" data-pdf="${r.id}">📄 Facture PDF</button><button class="sm sec" data-edit="${r.id}">✏️ Modifier</button><button class="sm dan" data-del="${r.id}">🗑 Supprimer</button></div></div>`}).join('')
     :'<div class="empty">Aucun relevé.<br>Ajoutez-en depuis l\'onglet Saisie.</div>';
@@ -1216,10 +1222,10 @@ $('#btn-csv').onclick=()=>{
   if(!db.releves.length){toast('Aucune donnée à exporter');return}
   const n=v=>nf(v),q=s=>'"'+String(s).replace(/"/g,'""')+'"';
   const d=db.params.devise;
-  const head=['Nom et prénom','Mois','Année','Ancien index (m³)','Nouvel index (m³)','Consommation (m³)',`Montant consommation (${d})`,`Frais fixes (${d})`,`Montant total à payer (${d})`,`Montant payé (${d})`,`Reste à payer (${d})`,'Date de paiement','Statut','N° facture'];
+  const head=['Nom et prénom','Mois','Année','Ancien index (m³)','Nouvel index (m³)','Consommation (m³)',`Montant consommation (${d})`,`Frais fixes (${d})`,`Montant total à payer (${d})`,`Montant payé (${d})`,`Reste à payer (${d})`,'Date de paiement','Statut','N° facture','Date et heure du relevé'];
   const rows=[...db.releves].sort((a,b)=>(a.annee*12+a.mois)-(b.annee*12+b.mois)||a.nom.localeCompare(b.nom,'fr')).map(r=>{
     const c=calc(r);
-    return [q(r.nom),MOIS[r.mois],r.annee,n(r.ancien),n(r.nouveau),n(c.conso),n(c.montant),n(r.fixe),n(c.total),n(c.paye),n(c.reste),fdate(r.date),c.statut,r.num||''].join(';');
+    return [q(r.nom),MOIS[r.mois],r.annee,n(r.ancien),n(r.nouveau),n(c.conso),n(c.montant),n(r.fixe),n(c.total),n(c.paye),n(c.reste),fdate(r.date),c.statut,r.num||'',fdt(rdt(r))].join(';');
   });
   download('releves_eau_'+todayStr()+'.csv','﻿'+[head.map(q).join(';'),...rows].join('\r\n'),'text/csv;charset=utf-8');
 };
@@ -1367,12 +1373,13 @@ function queueAll(){
 }
 /* Relevés saisis par le releveur : l'administrateur y ajoute le tarif en vigueur et le n° de facture */
 function completeReleves(){
-  const todo=db.releves.filter(r=>!hasTarif(r)||!r.num).sort((a,b)=>(a.annee*12+a.mois)-(b.annee*12+b.mois));
+  const todo=db.releves.filter(r=>!hasTarif(r)||!r.num||r.dt===undefined).sort((a,b)=>(a.annee*12+a.mois)-(b.annee*12+b.mois));
   if(!todo.length)return;
   const now=Date.now();
   todo.forEach(r=>{
     if(!hasTarif(r)){r.prix=db.params.prix;r.fixe=db.params.fixe}
     if(!r.num)r.num=numFact(r.annee,++db.params.seq);
+    if(r.dt===undefined)r.dt=+r.upd>1e12?+r.upd:0;      /* relevé du releveur : heure de sa saisie */
     r.fupd=now;S.outbox['factures/'+r.id]={t:now,del:false};
   });
   db.params.upd=now;S.outbox['params/main']={t:now,del:false};saveSync();

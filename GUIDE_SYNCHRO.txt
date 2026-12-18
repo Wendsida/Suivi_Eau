@@ -108,3 +108,9 @@ POINTS À SAVOIR
     * filtres : période (toutes les années ou une année), recherche par nom, « seulement les impayés » ;
     * « Exporter les impayés (CSV) » : un fichier pour Excel avec une ligne par mois impayé et le total.
   Le releveur n'a pas accès à cet écran (aucun montant).
+
+- DATE ET HEURE DU RELEVÉ : elles sont enregistrées automatiquement dès que le relevé est saisi (rien à
+  remplir) et imprimées sur la facture PDF (« Relevé effectué le jj/mm/aaaa à hh:mm »). Pour un relevé du
+  releveur, c'est l'heure de sa saisie sur son téléphone. Elles figurent aussi dans la liste des relevés et dans
+  l'export CSV (dernière colonne). Un relevé créé avant cette version affiche sa date de dernière modification ;
+  s'il n'a aucune date connue, la ligne n'est pas imprimée. Aucune règle Firestore à modifier.
